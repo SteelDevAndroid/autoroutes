@@ -116,6 +116,25 @@ configuration, sans connecteur transport.data.gouv distinct.
 **Non vérifié** : l'API `www.data.gouv.fr` a coupé la connexion depuis le poste de relevé ; l'inventaire s'appuie donc sur
 l'API de transport.data.gouv.fr.
 
+### 1.6 Google Maps via Vela
+
+Signalée par Francois au point d'arrêt 2.
+
+| | Constat | Statut |
+|---|---|---|
+| Application | Vela, client Android de cartographie et de navigation, GPL-3.0 | F ([dépôt](https://github.com/PimpinPumpkin/Vela)) |
+| Méthode | « the device itself scrapes Google's public web endpoints (per-user, no backend) » ; trafic et ETA par `GET /maps/preview/directions?pb=…`, sans clé, avec des cookies de consentement amorcés par utilisateur | F (README et `SPEC.md` de Vela) |
+| Donnée obtenue | Durée d'un itinéraire avec trafic, niveau de trafic global et congestion par segment **de cet itinéraire**, lus par position dans des tableaux non documentés | F (`SPEC.md` §3.4) |
+| Stabilité | « Scraped endpoints drift by design of the other side » ; un changement de réponse lève une erreur de recalibrage, « the expected periodic failure mode » | F (`SPEC.md`) |
+| Licence des données | Aucune licence de réutilisation. Vela fonde sa position sur l'absence de backend (« Sessions bootstrap per user… This is the legal footing ») | F |
+| Conditions de Google | Page des conditions additionnelles de Google Maps non lue (refus de la page au moment du relevé) | **non vérifié** |
+
+**D (proposée, à valider par Francois)** : source **écartée**. Elle contredit la phase 1 (aucun service
+cartographique propriétaire), la règle 2 (point d'accès non documenté, schéma positionnel) et l'architecture : Vela
+interroge Google depuis le téléphone de chaque utilisateur, alors qu'Autoroutes collecterait depuis un serveur, en
+continu, pour redistribuer la donnée via Kafka et l'interface. Elle ne donne d'ailleurs pas de vitesse par tronçon,
+seulement l'état d'itinéraires demandés un par un.
+
 ## 2. Flux restreints et partenaires
 
 | Source | Constat | Statut |

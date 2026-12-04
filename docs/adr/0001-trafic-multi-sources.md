@@ -1,9 +1,8 @@
 # ADR 0001 — Trafic routier multi-sources : collecte, Kafka, modèle, persistance, diffusion
 
-- **Statut** : proposé (phase 4, étape 2). À valider au point d'arrêt 2 avant tout code.
+- **Statut** : accepté par Francois le 4 décembre 2026 (point d'arrêt 2), sauf les rétentions, restées sans réponse.
 - **Contexte** : [prompt de la phase 4](../../prompts/phase-4-trafic-multi-sources.md), [inventaire des sources](../sources-trafic.md).
-- **Réponses supposées au point d'arrêt 1** (l'utilisateur a demandé d'enchaîner sans y répondre ; à corriger s'il le
-  faut) : pas d'identifiants Bison Futé restreints, pas d'éligibilité Waze, pas de clé commerciale, fixtures de
+- **Réponses au point d'arrêt 1**, supposées puis confirmées par Francois : pas d'identifiants Bison Futé restreints, pas d'éligibilité Waze, pas de clé commerciale, fixtures de
   145 Ko acceptées, TP-DIR hors périmètre. Conséquence : seules les sources DIR ouvertes sont conçues ici.
 
 Convention : **F** fait (renvoi à l'inventaire), **H** hypothèse, **D** décision proposée, à valider par l'utilisateur.
@@ -90,7 +89,9 @@ instancié (critère 10).
 ## 5. Kafka (D4)
 
 Un seul cluster par environnement : le Kafka local des profils `infra`/`full` sur le poste de développement, le cluster
-partagé avec Kafka SQL Explorer ailleurs. Préfixe `TRAFFIC_TOPIC_PREFIX` (vide par défaut).
+partagé avec Kafka SQL Explorer ailleurs. **F (Francois)** Le Kafka partagé tourne dans un `docker compose`, et
+l'application a le droit d'y créer ses topics. **D (Francois)** Préfixe `tra.` (`TRAFFIC_TOPIC_PREFIX`), par exemple
+`tra.traffic-measurements` et `tra.traffic-measurements.dlq` : le suffixe `.dlq` reste en fin de nom.
 
 | Topic | Clé | Partitions | Nettoyage | Valeur |
 |---|---|---|---|---|
@@ -114,8 +115,9 @@ partagé avec Kafka SQL Explorer ailleurs. Préfixe `TRAFFIC_TOPIC_PREFIX` (vide
   vient de la place disque sur un cluster partagé.
 - **Sécurité** : `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_SECURITY_PROTOCOL`, `KAFKA_SASL_MECHANISM`,
   `KAFKA_SASL_JAAS_CONFIG` (secret, jamais journalisé), magasin de confiance TLS monté en volume.
-- **Création** : ajout à `kafka-init` pour le poste de développement ; sur le cluster partagé, création par
-  l'exploitant si l'application n'en a pas le droit (question 2).
+- **Création** : par `kafka-init`, avec le préfixe, sur le Kafka du `docker compose` partagé (droit confirmé).
+  **H** Ce Kafka est en `PLAINTEXT` sur le réseau Docker, comme celui du dépôt. *Impact si faux* : renseigner les
+  variables SASL/TLS ci-dessus, déjà prévues.
 
 ## 6. Modèle canonique, `schemaVersion` = 1 (D5)
 
@@ -178,10 +180,12 @@ reçoit des données de trafic générées étiquetées `simulated` (étape 6).
 | Bison Futé change d'URL ou de structure | Source en erreur | Santé `ERROR`, alerte Prometheus, autres sources intactes |
 | Cluster partagé sans droit de création | Démarrage bloqué | Topics créés par l'exploitant ; le collecteur vérifie leur présence et signale l'absence |
 
-## 10. Questions du point d'arrêt 2
+## 10. Réponses du point d'arrêt 2 (Francois, 4 décembre 2026)
 
-1. **Adresse et sécurité** du cluster Kafka partagé avec Kafka SQL Explorer (protocole, mécanisme SASL, TLS) ?
-2. L'application a-t-elle le **droit de créer des topics** sur ce cluster ?
-3. **Préfixe** de topic souhaité, et **rétentions** (7 j Kafka, 30 j / 2 ans PostgreSQL) acceptées ?
-4. Valider le service `collector` séparé (D1), l'absence de bibliothèque de résilience (D3) et le topic `traffic-sites`.
-5. Confirmer ou corriger les réponses supposées au point d'arrêt 1 (en tête de ce document).
+1. Le Kafka partagé avec Kafka SQL Explorer tourne dans un `docker compose`.
+2. L'application peut créer ses topics.
+3. Préfixe `tra.`. Les rétentions proposées (7 j Kafka, 30 j et 2 ans PostgreSQL) n'ont pas reçu de réponse : elles
+   restent des valeurs par défaut, modifiables par propriété.
+4. Service `collector` séparé, sans bibliothèque de résilience, et topic `traffic-sites` : retenus.
+5. Réponses du point d'arrêt 1 confirmées. Francois signale aussi l'application Vela, qui tire le trafic de Google
+   Maps : voir l'[inventaire](../sources-trafic.md#16-google-maps-via-vela).
