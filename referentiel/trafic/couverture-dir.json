@@ -1,0 +1,90 @@
+{
+  "source": "graphe=graph-20261103.json refDir=Fri, 04 Dec 2026 13:47:37 GMT rayon=60m graine=4",
+  "stations": 1367,
+  "rattachees": 588,
+  "tauxRattachement": 0.4301,
+  "parMethode": {
+    "AXE_GEOMETRIE_SENS": 382,
+    "AXE_GEOMETRIE_CARDINAL": 182,
+    "GEOMETRIE_SENS": 14,
+    "GEOMETRIE_CARDINAL": 10
+  },
+  "nonRattacheesParMotif": {
+    "NON_GEOLOCALISEE": 626,
+    "HORS_GRAPHE": 132,
+    "SENS_CONTRAIRE": 14,
+    "SANS_SENS": 6,
+    "AXE_DIFFERENT": 1
+  },
+  "parDir": {
+    "DIRA": {
+      "rattachee": 115,
+      "non_rattachee": 66
+    },
+    "DIRCE": {
+      "non_rattachee": 185,
+      "rattachee": 116
+    },
+    "DIRCO": {
+      "non_rattachee": 39,
+      "rattachee": 41
+    },
+    "DIRE": {
+      "non_rattachee": 72
+    },
+    "DIRMC": {
+      "rattachee": 13,
+      "non_rattachee": 5
+    },
+    "DIRMED": {
+      "rattachee": 191,
+      "non_rattachee": 1
+    },
+    "DIRN": {
+      "non_rattachee": 162
+    },
+    "DIRNO": {
+      "non_rattachee": 105
+    },
+    "DIRO": {
+      "non_rattachee": 128
+    },
+    "DIRSO": {
+      "rattachee": 112,
+      "non_rattachee": 16
+    }
+  },
+  "parCategorieDeRoute": {
+    "autoroute": {
+      "rattachee": 578,
+      "non_rattachee": 59
+    },
+    "autre": {
+      "non_rattachee": 388
+    },
+    "nationale": {
+      "non_rattachee": 332,
+      "rattachee": 10
+    }
+  },
+  "confiance": {
+    "min": 0.207,
+    "p10": 0.68,
+    "p50": 0.954,
+    "p90": 0.992,
+    "max": 1.0
+  },
+  "distanceM": {
+    "min": 0.0,
+    "p10": 0.4,
+    "p50": 4.6,
+    "p90": 9.7,
+    "max": 57.1
+  },
+  "bretelles": 35,
+  "sensSectionContreCardinal": {
+    "accord": 475,
+    "desaccord": 31,
+    "nonComparable": 861
+  }
+}

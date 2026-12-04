@@ -139,7 +139,8 @@ collecteur publie les sites sur le topic compacté `traffic-sites` quand `refDir
 table de sites.
 
 `SiteMatch` (étape 4, recalculable) : `siteId`, `segmentId`, `concessionId`, `matchMethod`, `matchConfidence`,
-`graphVersion`.
+`graphVersion`. Produit hors ligne dans `referentiel/trafic/rattachements-dir.csv` (sans `concessionId`, déduit par
+le backend) : voir [rattachement-trafic.md](../rattachement-trafic.md).
 
 `TrafficEvent` : `schemaVersion`, `id` (`sourceId:externalId`), `sourceId`, `externalId` (id de situation),
 `version`, `records[]` (`type` parmi les 17 classes rencontrées, F ; autre ⇒ `OTHER` + DLQ informative), `severity`,
