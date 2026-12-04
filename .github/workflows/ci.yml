@@ -376,6 +376,25 @@ jobs:
           # Le serveur MCP s'appuie sur le Kafka du profil « full ».
           docker compose --profile full --profile mcp config -q
           docker compose -f compose.yaml -f compose.hub.yaml --profile full --profile mcp config -q
+          # Kafka partagé : pas de broker local, tout ce qui parle à Kafka rejoint le réseau du broker partagé.
+          KAFKA_SHARED_NETWORK=partage_default KAFKA_SHARED_BOOTSTRAP_SERVERS=kafka:29092 \
+            docker compose -f compose.yaml -f compose.kafka-partage.yaml --profile full --profile traffic --profile mcp config --format json | python3 -c '
+          import json, sys
+          config = json.load(sys.stdin)
+          services = config["services"]
+          assert "kafka" not in services
+          assert not services["kafka-init"].get("depends_on")
+          assert "--bootstrap-server kafka:29092 " in services["kafka-init"]["command"][0]
+          clients = {"backend", "simulator", "collector", "mcp-anomalies"}
+          for name in clients:
+              assert services[name]["environment"]["KAFKA_BOOTSTRAP_SERVERS"] == "kafka:29092", name
+          for name in clients | {"kafka-init"}:
+              assert "kafka-partage" in services[name]["networks"], name
+          network = config["networks"]["kafka-partage"]
+          assert network["name"] == "partage_default" and network["external"] is True
+          '
+          # Sans ses deux variables, la surcharge refuse de démarrer plutôt que viser kafka:9092.
+          ! docker compose -f compose.yaml -f compose.kafka-partage.yaml --profile full config -q 2>/dev/null
       - name: Image cartographique autonome
         uses: docker/build-push-action@v7
         with:

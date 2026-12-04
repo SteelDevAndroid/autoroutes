@@ -80,7 +80,7 @@ services:
       DATABASE_URL: jdbc:postgresql://postgres:5432/supervision
       DATABASE_USER: supervision
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-changez-moi}
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092}
       # Charge estimée des tronçons : chemin DANS le conteneur du graphe produit par le profil « tiles » (vide = inactive).
       ASSIGNMENT_GRAPH_FILE: ${ASSIGNMENT_GRAPH_FILE:-}
       # « auth » : connexion OIDC obligatoire (profil Compose « auth » pour Keycloak) ; vide : sans authentification.
@@ -112,7 +112,7 @@ services:
       dockerfile: simulator/Dockerfile
     image: autoroutes-simulator:latest
     environment:
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092}
       SIMULATOR_RATE: ${SIMULATOR_RATE:-80}
       SIMULATOR_SILENT_STATIONS: ${SIMULATOR_SILENT_STATIONS:-}
       SIMULATOR_SILENT_AFTER: ${SIMULATOR_SILENT_AFTER:-0s}
@@ -134,7 +134,7 @@ services:
       dockerfile: collector/Dockerfile
     image: autoroutes-collector:latest
     environment:
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092}
       TRAFFIC_TOPIC_PREFIX: ${TRAFFIC_TOPIC_PREFIX:-tra.}
       TRAFFIC_DIR_QTV_ENABLED: ${TRAFFIC_DIR_QTV_ENABLED:-true}
       TRAFFIC_DIR_EVENTS_ENABLED: ${TRAFFIC_DIR_EVENTS_ENABLED:-true}
@@ -158,7 +158,7 @@ services:
     ports:
       - "127.0.0.1:${MCP_PORT:-8090}:8090"
     environment:
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092}
       # Lecture de l'état courant (consulter_anomalies, garde de version), jeton de l'agent relayé.
       BACKEND_URL: http://backend:8080
       MCP_SECURITY_ENABLED: ${MCP_SECURITY_ENABLED:-false}
@@ -238,16 +238,16 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic toll-events --partitions 6 --replication-factor 1
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic toll-events.rejected --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic toll-events --partitions 6 --replication-factor 1
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic toll-events.rejected --partitions 3 --replication-factor 1 --config retention.ms=604800000
         # Trafic routier (phase 4, ADR 0001) : préfixe partagé avec Kafka SQL Explorer, rejets en .dlq, rétention 7 j.
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-raw --partitions 3 --replication-factor 1 --config retention.ms=604800000
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-measurements --partitions 3 --replication-factor 1 --config retention.ms=604800000
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-events --partitions 3 --replication-factor 1 --config cleanup.policy=compact
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-sites --partitions 1 --replication-factor 1 --config cleanup.policy=compact
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-source-health --partitions 1 --replication-factor 1 --config cleanup.policy=compact
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-measurements.dlq --partitions 1 --replication-factor 1 --config retention.ms=604800000
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-events.dlq --partitions 1 --replication-factor 1 --config retention.ms=604800000
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-raw --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-measurements --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-events --partitions 3 --replication-factor 1 --config cleanup.policy=compact
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-sites --partitions 1 --replication-factor 1 --config cleanup.policy=compact
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-source-health --partitions 1 --replication-factor 1 --config cleanup.policy=compact
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-measurements.dlq --partitions 1 --replication-factor 1 --config retention.ms=604800000
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-events.dlq --partitions 1 --replication-factor 1 --config retention.ms=604800000
     restart: "no"
 
   postgres:
