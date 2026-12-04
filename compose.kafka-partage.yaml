@@ -1,0 +1,37 @@
+# Kafka partagé (ADR 0001, D4) : la pile se branche sur le Kafka d'une autre pile Docker Compose, celle de
+# Kafka SQL Explorer par exemple, au lieu de démarrer le sien. Les topics (toll-events, tra.*) y sont créés par
+# kafka-init, et l'autre pile les voit.
+#
+#   KAFKA_SHARED_NETWORK=kafka-explorer-demo_default KAFKA_SHARED_BOOTSTRAP_SERVERS=kafka:29092 \
+#     docker compose -f compose.yaml -f compose.kafka-partage.yaml --profile full --profile traffic up -d --build
+#
+# KAFKA_SHARED_NETWORK : réseau Docker où le broker est joignable (il doit exister avant le démarrage).
+# KAFKA_SHARED_BOOTSTRAP_SERVERS : son adresse sur ce réseau, celle que le broker annonce aux conteneurs.
+# Avec compose.yaml seulement : compose.hub.yaml ne publie pas d'image du collecteur.
+# Ports : le frontend (8080) et le backend (8081) prennent souvent ceux de l'autre pile ; FRONTEND_PORT et
+# BACKEND_PORT les déplacent.
+x-kafka-partage: &kafka-partage
+  networks: [default, kafka-partage]
+  environment:
+    KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_SHARED_BOOTSTRAP_SERVERS:?KAFKA_SHARED_BOOTSTRAP_SERVERS (adresse du Kafka partagé sur son réseau) est requis}
+
+services:
+  # Jamais démarré : un profil qu'aucune commande n'active. kafka-init, qui en dépendait, crée les topics sur le
+  # Kafka partagé.
+  kafka:
+    profiles: !override [kafka-local-remplace-par-le-kafka-partage]
+  kafka-init:
+    depends_on: !reset {}
+    networks: [default, kafka-partage]
+    environment:
+      # Seulement pour échouer tôt : la commande lit déjà KAFKA_SHARED_BOOTSTRAP_SERVERS (défaut kafka:9092).
+      KAFKA_SHARED_BOOTSTRAP_SERVERS: ${KAFKA_SHARED_BOOTSTRAP_SERVERS:?KAFKA_SHARED_BOOTSTRAP_SERVERS (adresse du Kafka partagé sur son réseau) est requis}
+  backend: *kafka-partage
+  simulator: *kafka-partage
+  collector: *kafka-partage
+  mcp-anomalies: *kafka-partage
+
+networks:
+  kafka-partage:
+    external: true
+    name: ${KAFKA_SHARED_NETWORK:?KAFKA_SHARED_NETWORK (réseau Docker du Kafka partagé) est requis}

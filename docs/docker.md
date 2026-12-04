@@ -105,11 +105,31 @@ Avec la supervision (Prometheus, Alertmanager et Grafana) : mettre `COMPOSE_PROF
 | 5432 | PostgreSQL | `127.0.0.1` |
 
 Les ports se changent dans `.env` (`FRONTEND_PORT`, `BACKEND_PORT`, `KAFKA_EXTERNAL_PORT`, `POSTGRES_PORT`, `PROMETHEUS_PORT`, `ALERTMANAGER_PORT`, `GRAFANA_PORT`).
-Entre conteneurs, les services se joignent par leur nom (`kafka:9092`, `postgres:5432`, `backend:8080`).
+Entre conteneurs, les services se joignent par leur nom (`kafka:9092`, `postgres:5432`, `backend:8080`) ; `KAFKA_SHARED_BOOTSTRAP_SERVERS` remplace `kafka:9092` (voir [Kafka partagé](#kafka-partagé-kafka-sql-explorer)).
 
 Pour partager explicitement le frontend sur le réseau, définir `FRONTEND_BIND=0.0.0.0`, activer l'authentification
 et configurer les URL publiques pour l'adresse réellement utilisée. Le défaut local s'applique aux deux modes
 `full` et `demo`. Un ancien conteneur publié sur toutes les interfaces est recréé avec cette liaison au prochain `up`.
+
+## Kafka partagé (Kafka SQL Explorer)
+
+`compose.kafka-partage.yaml` branche la pile sur le Kafka d'une autre pile Docker Compose au lieu de démarrer le sien
+([ADR 0001](adr/0001-trafic-multi-sources.md), D4) : `kafka` n'est pas démarré, `kafka-init` crée `toll-events` et les
+topics `tra.*` sur le broker partagé, et le backend, le simulateur, le collecteur et le serveur MCP le rejoignent sur son
+réseau. Deux variables, sans défaut : `KAFKA_SHARED_NETWORK` (le réseau Docker du broker, qui doit déjà exister) et
+`KAFKA_SHARED_BOOTSTRAP_SERVERS` (son adresse sur ce réseau, celle qu'il annonce aux conteneurs). Hors de cet overlay,
+`KAFKA_SHARED_BOOTSTRAP_SERVERS` remplace aussi `kafka:9092` dans `compose.yaml`.
+
+```bash
+# Kafka de la démo de Kafka SQL Explorer (./demo.sh) : réseau <projet>_default, listener interne kafka:29092.
+KAFKA_SHARED_NETWORK=kafka-explorer-demo_default KAFKA_SHARED_BOOTSTRAP_SERVERS=kafka:29092 \
+FRONTEND_PORT=8070 BACKEND_PORT=8071 \
+  docker compose -p autoroutes-partage -f compose.yaml -f compose.kafka-partage.yaml --profile full --profile traffic up -d --build
+```
+
+Le lanceur de démonstration de Kafka SQL Explorer le fait seul (`./demo-menu.sh`, ou `./demo.sh --autoroutes`). Avec
+`compose.yaml` seulement : `compose.hub.yaml` ne publie pas d'image du collecteur. Arrêter cette pile avant celle qui
+porte le réseau, sinon Docker refuse de le supprimer.
 
 ## Configuration (`.env`)
 
