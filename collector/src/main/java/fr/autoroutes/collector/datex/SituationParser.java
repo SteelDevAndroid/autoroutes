@@ -1,0 +1,83 @@
+package fr.autoroutes.collector.datex;
+
+import fr.autoroutes.collector.model.MeasurementSite.Position;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.regex.Pattern;
+import javax.xml.stream.XMLStreamException;
+
+/**
+ * Lecture des {@code SituationPublication} DATEX II 2.x (Événementiel DIR), agrégat comme fichiers unitaires. Les
+ * valeurs sortent telles que publiées ; le classement en types et le rejet relèvent de la normalisation.
+ */
+public final class SituationParser {
+
+    private static final Pattern SITUATION_ID = Pattern.compile("<(?:\\w+:)?situation\\s[^>]*\\bid=\"([^\"]+)\"");
+
+    private SituationParser() {
+    }
+
+    public record Entry(String recordId, String xml, Situation situation, String failure) {
+    }
+
+    public record Situation(String id, int version, String severity, Instant versionTime, List<SituationRecord> records) {
+    }
+
+    /**
+     * @param locationType {@code Point} ou {@code Linear} ({@code groupOfLocations})
+     * @param points       coordonnées WGS84 TPEG, dans l'ordre du document, sans doublon
+     * @param direction    {@code tpegDirection}, ou {@code null}
+     */
+    public record SituationRecord(String id, int version, String datexType, String validityStatus, Instant startTime,
+                                  Instant endTime, String locationType, List<Position> points, String roadNumber,
+                                  String direction, List<String> comments) {
+    }
+
+    public static List<Entry> parse(String document) {
+        var entries = new ArrayList<Entry>();
+        for (var xml : RecordSplitter.split(document, "situation")) {
+            var idMatcher = SITUATION_ID.matcher(xml);
+            var recordId = idMatcher.find() ? idMatcher.group(1) : null;
+            try {
+                entries.add(new Entry(recordId, xml, read(XmlNode.parse(xml)), null));
+            } catch (XMLStreamException | RuntimeException e) {
+                entries.add(new Entry(recordId, xml, null, "MALFORMED_RECORD: " + e.getClass().getSimpleName()));
+            }
+        }
+        return entries;
+    }
+
+    private static Situation read(XmlNode node) {
+        var id = node.attribute("id").orElseThrow(() -> new IllegalArgumentException("situation sans id"));
+        var version = Integer.parseInt(node.attribute("version").orElseThrow());
+        var records = node.children("situationRecord").stream().map(SituationParser::record).toList();
+        return new Situation(id, version, node.textAt("overallSeverity").orElse(null),
+                node.textAt("situationVersionTime").map(MeasuredDataParser::instant).orElse(null), records);
+    }
+
+    private static SituationRecord record(XmlNode node) {
+        var validity = node.child("validity");
+        var timeSpec = validity.flatMap(v -> v.child("validityTimeSpecification"));
+        var location = node.child("groupOfLocations");
+        var points = new LinkedHashSet<Position>();
+        location.ifPresent(l -> l.findAll("pointCoordinates").forEach(p -> points.add(new Position(
+                Double.parseDouble(p.textAt("latitude").orElseThrow()),
+                Double.parseDouble(p.textAt("longitude").orElseThrow())))));
+        var comments = node.children("generalPublicComment").stream()
+                .flatMap(c -> c.findAll("value").stream()).map(XmlNode::text).filter(t -> !t.isEmpty()).toList();
+        return new SituationRecord(
+                node.attribute("id").orElseThrow(() -> new IllegalArgumentException("situationRecord sans id")),
+                Integer.parseInt(node.attribute("version").orElse("0")),
+                node.attribute("type").orElse(""),
+                validity.flatMap(v -> v.textAt("validityStatus")).orElse(null),
+                timeSpec.flatMap(t -> t.textAt("overallStartTime")).map(MeasuredDataParser::instant).orElse(null),
+                timeSpec.flatMap(t -> t.textAt("overallEndTime")).map(MeasuredDataParser::instant).orElse(null),
+                location.flatMap(l -> l.attribute("type")).orElse(null),
+                List.copyOf(points),
+                location.flatMap(l -> l.find("roadNumber")).map(XmlNode::text).orElse(null),
+                location.flatMap(l -> l.find("tpegDirection")).map(XmlNode::text).orElse(null),
+                comments);
+    }
+}

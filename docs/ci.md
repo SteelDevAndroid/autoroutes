@@ -8,6 +8,7 @@ Workflow : `.github/workflows/ci.yml`, déclenché à chaque pull request, à ch
 |---|---|---|
 | **Backend** | `mvn verify` sous **Java 25** : tests unitaires (dont la vérification Spring Modulith des frontières entre modules) puis les tests d'intégration avec **Kafka et PostgreSQL réels** (Testcontainers) : déduplication, quarantaine, rejets, SSE avec reprise, historique identique au temps réel, flux O/D filtrés et rapprochés des sorties, charge estimée des tronçons sur un graphe de test, redémarrage sans double comptage | 5 à 8 min |
 | **Simulateur** | `mvn verify` : 4 tests (contrat, système ouvert ou fermé, anomalies, modèle gravitaire) | 2 min |
+| **Collecteur de trafic** | `mvn verify` : parseurs DATEX II et normalisation champ par champ sur extraits réels enregistrés, règles des valeurs absentes, rejets en `.dlq`, requêtes conditionnelles, reprise et suspension d'une source en panne, source désactivée sans requête, chaîne jusqu'à Kafka embarqué. Aucun appel aux flux réels : les essais `@Tag("reseau")` sont exclus | 2 min |
 | **Serveur MCP des anomalies** | `mvn verify` : tests (client MCP réel contre le serveur avec Kafka embarqué et backend factice : lecture par source, garde de version, relais du jeton, refus sans publication, jeton et rôle exigés en mode sécurisé, catalogue des gares). Voir `docs/mcp-anomalies.md` | 2 min |
 | **Frontend** | Typage strict, lint `typescript-eslint` en mode `strictTypeChecked`, tests Vitest (dont validité du style MapLibre, niveaux de zoom, fraîcheur, reprise sans saut et référence de couleur stable), builds de production et de démonstration. **E2E Playwright** démonstration/anomalies : WebGL, plus de 600 gares, erreurs console, axe-core. Puis `npm run e2e:routes` : frontend de production avec API contrôlée et vrai flux HTTP SSE de test, itinéraires, zoom, péremption et confirmation après reconnexion | 4 à 6 min |
 | **Tuiles et graphe routier** (workflow `tuiles.yml`, hors pull request) | Mensuel (le 3) et à la demande : image `cartographie/Dockerfile` construite puis **exécutée** (fond Protomaps `latest`, OSM, tronçons, graphe, polices), `verify_tiles.py` (zooms, taille, graphe, ≥ 90 % des gares rattachées), release `tuiles-AAAAMMJJ` avec `SHA256SUMS`. Installation : `scripts/fetch_tiles.sh` | 1 à 3 h |
@@ -46,6 +47,7 @@ Docker Hub réutilise l'artefact validé, sans nouvelle génération.
 # Backend (Docker requis pour les tests d'intégration) et simulateur
 ( cd backend   && mvn -B verify )
 ( cd simulator && mvn -B verify )
+( cd collector && mvn -B verify )   # essai manuel contre les flux réels : mvn test -Dgroups=reseau -DexcludedGroups=
 ( cd mcp-anomalies && mvn -B verify )
 
 # Frontend

@@ -69,7 +69,9 @@ stricte rejetterait des documents valides pour l'usage.
 Règles de normalisation, testées champ par champ sur les fixtures :
 
 - `numberOfInputValuesUsed="0"` ⇒ valeur `null`, quelle que soit la valeur publiée (H de l'inventaire, à valider).
-- Une vitesse `0` avec un débit non nul ⇒ vitesse `null`, motif `SPEED_ZERO_WITH_FLOW` dans le rapport de qualité.
+- Une vitesse moyenne `0` ⇒ `null` : sans véhicule elle est indéfinie, et avec des véhicules comptés elle est
+  impossible sur 6 minutes. Un débit `0` avec des données élémentaires est conservé (route vide). *(Révisé à l'étape 3 :
+  la première version ne visait que la vitesse nulle avec un débit non nul.)*
 - Horodatage antérieur au 1ᵉʳ janvier 2000 (sentinelle `1970-01-01`, F) ⇒ mesure rejetée vers la DLQ.
 - `observedAt` = `measurementTimeDefault` (fin de période, F) ; `publishedAt` = `Last-Modified` HTTP, car le
   `publicationTime` du document vaut le début de période (F) ; `collectedAt` = horloge du collecteur. Tout en UTC.
@@ -123,7 +125,9 @@ l'application a le droit d'y créer ses topics. **D (Francois)** Préfixe `tra.`
 
 `TrafficMeasurement` : `schemaVersion`, `id`, `sourceId`, `sourceRecordId`, `measurementSiteId`, `observedAt`,
 `periodSeconds` (360), `publishedAt`, `collectedAt`, `speedKmh` (nullable), `flowVehPerHour` (nullable),
-`trafficStatus` (nullable, réservé à Traficolor), `rawRef` (topic, partition, offset).
+`trafficStatus` (nullable, réservé à Traficolor), `rawRecordId`. *(Révisé à l'étape 3 : l'identifiant de
+l'enregistrement brut, `siteId@finDePériode`, remplace la position topic/partition/offset, inconnue avant l'accusé de
+Kafka ; le rejeu retrouve le brut par cet identifiant dans `traffic-raw`.)*
 
 - **Retirés** faute de source (F de l'inventaire) : `occupancyPct`, `lanes`, `direction`. Le sens est un attribut du
   **site** (`refDir.csv`), pas de la mesure.
@@ -140,7 +144,7 @@ table de sites.
 `TrafficEvent` : `schemaVersion`, `id` (`sourceId:externalId`), `sourceId`, `externalId` (id de situation),
 `version`, `records[]` (`type` parmi les 17 classes rencontrées, F ; autre ⇒ `OTHER` + DLQ informative), `severity`,
 `status` (`validityStatus`), `startedAt`, `expectedEndAt`, `updatedAt`, `geometry` (points WGS84 TPEG, F),
-`roadRef` + PR (informatifs, jamais seuls pour le rattachement), `description` (commentaires `fr`), `rawRef`.
+`roadRef` + PR (informatifs, jamais seuls pour le rattachement), `description` (commentaires `fr`), `rawRecordId`.
 
 `SourceDescriptor` : `id`, `provider` (« Bison Futé – DIR »), `url`, `licence` (« Licence Ouverte 2.0 »),
 `attribution`, `formatVersion` (« DATEX II 2.x »), `network` (`NON_CONCEDED`), `publicationPeriod`,
