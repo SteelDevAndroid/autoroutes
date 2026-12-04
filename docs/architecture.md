@@ -12,7 +12,11 @@ flowchart TD
     C --> E[API REST et SSE]
     E --> F[Interface React et MapLibre]
     G[Graphe routier] --> C
+    H[Flux ouverts Bison Futé – DIR] --> I[Collecteur de trafic]
+    I --> B
 ```
+
+Le **collecteur de trafic** (`collector/`, profil Compose `traffic`) lit les flux ouverts de trafic routier, les normalise et les publie dans Kafka, sous les topics préfixés `tra.` : mesures, événements, sites, santé des sources et rejets `.dlq`. Il ne touche ni aux topics ni au contrat des péages. Le backend ne lit jamais un fournisseur directement ; sa consommation des topics de trafic arrive à l'étape 5 de la [phase 4](adr/0001-trafic-multi-sources.md).
 
 Le backend est un monolithe modulaire avec un écrivain unique pour l’agrégation. Le navigateur reçoit les agrégats par API et SSE, sans connexion directe à Kafka. Le serveur MCP des anomalies publie les déclarations via la chaîne applicative ; sa configuration est décrite dans [MCP](mcp-anomalies.md).
 

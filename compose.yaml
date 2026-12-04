@@ -1,6 +1,6 @@
 # Pile complète de supervision des gares de péage.
 #
-#   cp .env.example .env                    # secrets locaux ; COMPOSE_PROFILES=full par défaut
+#   cp .env.example .env                    # secrets locaux ; COMPOSE_PROFILES=full,traffic par défaut
 #   docker compose up -d --build            # pile applicative : simulateur → Kafka → backend → SSE → frontend
 #   → http://localhost:8080
 #
@@ -124,6 +124,28 @@ services:
       resources:
         limits: { memory: 384m }
 
+  # Trafic routier réel (flux ouverts Bison Futé – DIR) vers Kafka. Profil à part : il appelle Internet, ce que la CI
+  # ne fait jamais ; .env.example l'active (COMPOSE_PROFILES=full,traffic).
+  collector:
+    <<: *hardened
+    profiles: [traffic]
+    build:
+      context: .
+      dockerfile: collector/Dockerfile
+    image: autoroutes-collector:latest
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      TRAFFIC_TOPIC_PREFIX: ${TRAFFIC_TOPIC_PREFIX:-tra.}
+      TRAFFIC_DIR_QTV_ENABLED: ${TRAFFIC_DIR_QTV_ENABLED:-true}
+      TRAFFIC_DIR_EVENTS_ENABLED: ${TRAFFIC_DIR_EVENTS_ENABLED:-true}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits: { memory: 384m }
+
   # Serveur MCP : un agent déclare les anomalies d'une gare (rapport ANOMALY_REPORT sur Kafka, sans passage de véhicule).
   # Sans MCP_SECURITY_ENABLED=true, aucun jeton n'est exigé : port local uniquement, poste de développement.
   mcp-anomalies:
@@ -218,6 +240,14 @@ services:
       - |
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic toll-events --partitions 6 --replication-factor 1
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic toll-events.rejected --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        # Trafic routier (phase 4, ADR 0001) : préfixe partagé avec Kafka SQL Explorer, rejets en .dlq, rétention 7 j.
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-raw --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-measurements --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-events --partitions 3 --replication-factor 1 --config cleanup.policy=compact
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-sites --partitions 1 --replication-factor 1 --config cleanup.policy=compact
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-source-health --partitions 1 --replication-factor 1 --config cleanup.policy=compact
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-measurements.dlq --partitions 1 --replication-factor 1 --config retention.ms=604800000
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-events.dlq --partitions 1 --replication-factor 1 --config retention.ms=604800000
     restart: "no"
 
   postgres:

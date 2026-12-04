@@ -63,7 +63,7 @@ suivant ou enregistrer les réglages correspondants dans `.env`.
 Le lancement direct par Compose reste disponible :
 
 ```bash
-cp .env.example .env                    # secrets locaux ; COMPOSE_PROFILES=full par défaut
+cp .env.example .env                    # secrets locaux ; COMPOSE_PROFILES=full,traffic par défaut
 docker compose up -d --build            # simulateur → Kafka → backend → SSE → frontend
 # → http://localhost:8080
 ```
@@ -82,6 +82,7 @@ Avec la supervision (Prometheus, Alertmanager et Grafana) : mettre `COMPOSE_PROF
 | `full` | `simulator`, `kafka`, `kafka-init`, `postgres`, `backend`, `frontend-live` | Pile applicative complète. Les événements sont **simulés** (marqués `simulated: true`) |
 | `monitoring` | `prometheus`, `alertmanager`, `grafana` | Métriques, 14 alertes acheminées, tableau de bord. À combiner avec `full` |
 | `auth` | `keycloak` | Keycloak (OIDC) de développement, royaume `supervision` importé. Avec `SUPERVISION_PROFILE=auth`, la connexion devient obligatoire pour le backend. À combiner avec `full` |
+| `traffic` | `collector` | Trafic routier **réel** : flux ouverts Bison Futé – DIR (réseau non concédé) vers Kafka, topics préfixés `tra.` ([sources](sources-trafic.md), [ADR](adr/0001-trafic-multi-sources.md)). Demande un accès à Internet ; à combiner avec `full`. Activé par `.env.example` |
 | `mcp` | `mcp-anomalies` | Serveur MCP : un agent déclare les anomalies des gares (`docs/mcp-anomalies.md`). À combiner avec `full` (Kafka), et avec `auth` + `MCP_SECURITY_ENABLED=true` pour exiger un jeton |
 | `demo` | `frontend` | Interface seule, flux simulé dans le navigateur, sans backend (bandeau « données simulées »). Exclusif avec `full` : même port |
 | `infra` | `kafka`, `kafka-init`, `postgres` | Développer le backend ou le simulateur hors conteneur (`localhost:29092`, `localhost:5432`) |
@@ -114,11 +115,13 @@ et configurer les URL publiques pour l'adresse réellement utilisée. Le défaut
 
 | Variable | Rôle | Défaut |
 |---|---|---|
-| `COMPOSE_PROFILES` | Profils démarrés par `docker compose up` | `full` |
+| `COMPOSE_PROFILES` | Profils démarrés par `docker compose up` | `full,traffic` |
 | `POSTGRES_PASSWORD` | Mot de passe PostgreSQL | `changez-moi` |
 | `GRAFANA_PASSWORD` | Mot de passe de `admin` dans Grafana | `changez-moi` |
 | `FRONTEND_BIND` | Adresse d'écoute du frontend ; `0.0.0.0` pour un partage réseau explicite | `127.0.0.1` |
 | `SIMULATOR_RATE` | Événements simulés par seconde | `80` |
+| `TRAFFIC_TOPIC_PREFIX` | Préfixe des topics de trafic, sur le Kafka partagé avec Kafka SQL Explorer ; `kafka-init` crée les topics avec ce préfixe | `tra.` |
+| `TRAFFIC_DIR_QTV_ENABLED`, `TRAFFIC_DIR_EVENTS_ENABLED` | Sources de trafic QTV-DIR (vitesses, débits) et Événementiel DIR. `false` : aucune requête vers la source, annoncée `DISABLED` | `true` |
 | `SIMULATOR_SILENT_STATIONS`, `SIMULATOR_SILENT_AFTER` | Scénario de panne : gares logiques (`GL-…`, séparées par des virgules) qui cessent d'émettre après le délai donné (`90s`), y compris comme entrée d'un trajet. Elles passent ensuite `STALE` dans `etat_gare`. Une gare inconnue du référentiel fait refuser le démarrage | vide, `0s` |
 | `VITE_BASEMAP_URL`, `VITE_MOTORWAYS_URL`, `VITE_GLYPHS_URL`, `VITE_SPRITE_URL` | Ressources cartographiques, **intégrées au frontend à la construction**. Vides = fond neutre sans libellés | tuiles locales (`/tiles/…`) |
 | `SUPERVISION_PROFILE` | `auth` : connexion OIDC obligatoire (profil Spring `auth`). Vide : sans authentification | vide |

@@ -68,6 +68,22 @@ jobs:
         working-directory: simulator
         run: mvn -B -ntp verify
 
+  collector:
+    name: Collecteur de trafic
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      # Fixtures enregistrées et Kafka embarqué : aucun appel aux flux réels (essais « reseau » exclus).
+      - name: mvn verify
+        working-directory: collector
+        run: mvn -B -ntp verify
+
   mcp:
     name: Serveur MCP des anomalies
     runs-on: ubuntu-latest
@@ -340,6 +356,7 @@ jobs:
         run: |
           cp .env.example .env
           for profile in demo infra full monitoring auth tiles; do docker compose --profile "$profile" config -q; done
+          docker compose --profile full --profile traffic config -q
           # Surcharge « images publiées » : mêmes profils, images du dépôt Docker Hub.
           for profile in demo full tiles; do docker compose -f compose.yaml -f compose.hub.yaml --profile "$profile" config -q; done
           # Le fichier Hub est aussi utilisable seul, avec toute son infrastructure.
@@ -395,6 +412,14 @@ jobs:
           push: false
           cache-from: type=gha,scope=simulator
           cache-to: type=gha,scope=simulator,mode=max
+      - name: Image collecteur
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: collector/Dockerfile
+          push: false
+          cache-from: type=gha,scope=collector
+          cache-to: type=gha,scope=collector,mode=max
       - name: Image serveur MCP
         uses: docker/build-push-action@v7
         with:
@@ -587,7 +612,7 @@ jobs:
   ci-ok:
     name: CI réussie
     if: always()
-    needs: [backend, simulator, mcp, frontend, visuel, cartographie, carte-images, observabilite, shell, docker, e2e-live, e2e-auth]
+    needs: [backend, simulator, collector, mcp, frontend, visuel, cartographie, carte-images, observabilite, shell, docker, e2e-live, e2e-auth]
     runs-on: ubuntu-latest
     steps:
       - name: Tous les jobs sont verts
