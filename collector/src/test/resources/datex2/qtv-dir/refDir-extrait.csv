@@ -1,0 +1,11 @@
+code_pme;source;source_2;code_insee_commune;axe;pr_debut;abscisse_debut;pr_fin;abscisse_fin;sens_gestionnaire;sens_cardinal;sens_migratoire;sens_giratoire;longueur;nb_voies;x_deb;y_deb;x_fin;y_fin;code_traficolor
+MUM76.h1;DIRNO;;;;0;;;;;;;3035;0;;;;;
+A0001011200;DIRN;;;;0;;;;;;;0;0;;;;;
+MB333.e8;DIRA;723333013;N230;42;398;;;2;;;;220;3;;;;;
+MB333.e6;DIRA;723333013;N230;42;398;;;1;;;;240;3;;;;;
+MB333.e5;DIRA;;;;0;;;;;;;0;0;;;;;
+MM713.O1;DIRMED;931313071;A7;13PR267D;861;13PR268D;361;1;NORD_SUD;Y;;517;0;886681.44;6258795.0;887683.1;6258877.0;MA13
+MRC14.V2;DIRNO;;N814;;0;;;2;;;;1833;0;;;;;
+MB631.C9;DIRSO;733131555;A620;31PR4D;905;31PR5D;816;1;NORD_SUD;Y;EXTERIEUR;925;0;572328.94;6281209.0;571969.0;6280289.0;TO31
+MSR69.V1;DIRCE;;;;0;;;;;;;0;0;;;;;
+MSR69.V2;DIRCE;;;;0;;;;;;;0;0;;;;;

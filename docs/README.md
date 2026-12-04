@@ -8,6 +8,8 @@
 | [Présentation Docker Hub](dockerhub.md) | Installation avec les images publiées et contenu synchronisé sur Docker Hub |
 | [Animation du trafic](animation-trafic.md) | Itinéraires, zoom, fraîcheur et échelles de couleur |
 | [Concessions](concessions.md) | Sources et couverture des gestionnaires |
+| [Sources de trafic](sources-trafic.md) | Inventaire des flux de trafic routier (phase 4) : faits, hypothèses, accès |
+| [ADR 0001 — Trafic multi-sources](adr/0001-trafic-multi-sources.md) | Collecte, Kafka, modèle, persistance et diffusion du trafic (proposé) |
 | [Anomalies par gare](anomalies-gares.md) | Contrat des événements et restitution |
 | [Serveur MCP](mcp-anomalies.md) | Outils, configuration et sécurité des agents |
 | [Interface](ux-interface.md) | Comportements des composants et règles de présentation |
