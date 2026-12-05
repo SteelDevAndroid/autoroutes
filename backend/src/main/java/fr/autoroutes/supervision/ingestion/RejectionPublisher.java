@@ -1,6 +1,8 @@
 package fr.autoroutes.supervision.ingestion;
 
 import fr.autoroutes.supervision.SupervisionProperties;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.charset.StandardCharsets;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.header.internals.RecordHeaders;
@@ -21,10 +23,12 @@ public class RejectionPublisher {
 
     private final KafkaTemplate<String, String> kafka;
     private final String topic;
+    private final Counter publishFailures;
 
-    RejectionPublisher(KafkaTemplate<String, String> kafka, SupervisionProperties properties) {
+    RejectionPublisher(KafkaTemplate<String, String> kafka, SupervisionProperties properties, MeterRegistry meters) {
         this.kafka = kafka;
         this.topic = properties.kafka().rejectedTopic();
+        this.publishFailures = meters.counter("toll.events.rejection.publish.failed");
     }
 
     public void publish(int partition, long offset, String eventId, RejectReason reason, String field) {
@@ -49,6 +53,7 @@ public class RejectionPublisher {
         kafka.send(new ProducerRecord<>(topic, null, eventId, describe(partition, offset, eventId, reason, field, provenance), headers))
                 .whenComplete((result, error) -> {
                     if (error != null) {
+                        publishFailures.increment();
                         LOG.warn("Rejet non publié (partition {}, offset {}) : {}", partition, offset, error.getMessage());
                     }
                 });

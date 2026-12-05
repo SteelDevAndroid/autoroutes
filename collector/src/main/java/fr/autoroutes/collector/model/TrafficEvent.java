@@ -14,7 +14,7 @@ public record TrafficEvent(int schemaVersion, String id, String sourceId, String
 
     public record Record(String externalId, int version, EventType type, String datexType, String status,
                          Instant startedAt, Instant expectedEndAt, String locationType,
-                         List<MeasurementSite.Position> points, String roadRef, String direction,
+                         List<MeasurementSite.Position> points, String roadRef, String prRef, String direction,
                          List<String> descriptions) {
     }
 }

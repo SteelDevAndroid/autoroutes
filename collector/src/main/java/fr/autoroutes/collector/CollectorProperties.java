@@ -17,11 +17,14 @@ public record CollectorProperties(
         @DefaultValue("tra.") String topicPrefix,
         @DefaultValue("observed") String provenance,
         @DefaultValue("10s") Duration tick,
+        @DefaultValue("60s") Duration ackTimeout,
         @DefaultValue Http http,
         @DefaultValue Failure failure,
         @DefaultValue Sources sources) {
 
-    public record Http(@DefaultValue("10s") Duration connectTimeout, @DefaultValue("60s") Duration readTimeout) {
+    public record Http(@DefaultValue("10s") Duration connectTimeout,
+                       @DefaultValue("60s") Duration readTimeout,
+                       @DefaultValue("16777216") long maxResponseBytes) {
     }
 
     /**

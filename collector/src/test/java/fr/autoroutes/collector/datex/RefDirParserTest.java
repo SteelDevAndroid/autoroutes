@@ -53,6 +53,15 @@ class RefDirParserTest {
                 .satisfies(r -> assertThat(r.failureReason()).isEqualTo("SITE_FIELD_COUNT_20"));
     }
 
+    @Test
+    void unBomUtf8EnDebutDeFichierEstIgnore() {
+        var csv = "\uFEFFcode_pme;source;source_2;code_insee_commune;axe;pr_deb;abs_deb;pr_fin;abs_fin;sens;longueur;voies;x_deb;y_deb;x_fin;y_fin;col17;col18;code_traficolor;col20\n"
+                + "X2;DIRA;;;;0;;;;;;;0;0;;;;;\n";
+        var parsed = RefDirParser.parse("dir-qtv", csv, "v1");
+        assertThat(parsed.rejections()).isEmpty();
+        assertThat(parsed.sites()).extracting(s -> s.siteId()).containsExactly("X2");
+    }
+
     private fr.autoroutes.collector.model.MeasurementSite site(String id) {
         return result.sites().stream().filter(s -> s.siteId().equals(id)).findFirst().orElseThrow();
     }

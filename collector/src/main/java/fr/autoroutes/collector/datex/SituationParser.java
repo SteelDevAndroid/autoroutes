@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 import javax.xml.stream.XMLStreamException;
 
@@ -43,7 +44,7 @@ public final class SituationParser {
      */
     public record SituationRecord(String id, int version, String datexType, String validityStatus, Instant startTime,
                                   Instant endTime, String locationType, List<Position> points, String roadNumber,
-                                  String direction, List<String> comments, boolean ended, boolean cancelled) {
+                                  String prRef, String direction, List<String> comments, boolean ended, boolean cancelled) {
 
         public boolean isClosed() {
             return ended || cancelled;
@@ -77,11 +78,19 @@ public final class SituationParser {
         var timeSpec = validity.flatMap(v -> v.child("validityTimeSpecification"));
         var location = node.child("groupOfLocations");
         var points = new LinkedHashSet<Position>();
-        location.ifPresent(l -> l.findAll("pointCoordinates").forEach(p -> points.add(new Position(
-                Double.parseDouble(p.textAt("latitude").orElseThrow()),
-                Double.parseDouble(p.textAt("longitude").orElseThrow())))));
-        var comments = node.children("generalPublicComment").stream()
-                .flatMap(c -> c.findAll("value").stream()).map(XmlNode::text).filter(t -> !t.isEmpty()).toList();
+        location.ifPresent(l -> l.findAll("pointCoordinates").forEach(p -> {
+            try {
+                var lat = Double.parseDouble(p.textAt("latitude").orElseThrow());
+                var lon = Double.parseDouble(p.textAt("longitude").orElseThrow());
+                if (Double.isFinite(lat) && lat >= -90.0 && lat <= 90.0
+                        && Double.isFinite(lon) && lon >= -180.0 && lon <= 180.0) {
+                    points.add(new Position(lat, lon));
+                }
+            } catch (RuntimeException ignored) {
+                // Un point malformé ou hors bornes WGS84 est ignoré sans rejeter toute la situation.
+            }
+        }));
+        var comments = extractComments(node);
         var lifecycle = node.child("management").flatMap(m -> m.child("lifeCycleManagement"));
         var ended = lifecycle.flatMap(l -> l.textAt("end")).map("true"::equalsIgnoreCase).orElse(false);
         var cancelled = lifecycle.flatMap(l -> l.textAt("cancel")).map("true"::equalsIgnoreCase).orElse(false);
@@ -95,9 +104,25 @@ public final class SituationParser {
                 location.flatMap(l -> l.attribute("type")).orElse(null),
                 List.copyOf(points),
                 location.flatMap(l -> l.find("roadNumber")).map(XmlNode::text).orElse(null),
+                location.flatMap(l -> l.find("referentIdentifier")).map(XmlNode::text).filter(t -> !t.isEmpty()).orElse(null),
                 location.flatMap(l -> l.find("tpegDirection")).map(XmlNode::text).orElse(null),
                 comments,
                 ended,
                 cancelled);
+    }
+
+    private static List<String> extractComments(XmlNode node) {
+        var comments = new ArrayList<String>();
+        for (var comment : node.children("generalPublicComment")) {
+            var values = comment.findAll("value").stream()
+                    .filter(v -> !v.text().isEmpty())
+                    .toList();
+            var frValues = values.stream()
+                    .filter(v -> v.attribute("lang").map(l -> l.strip().toLowerCase(Locale.ROOT).startsWith("fr")).orElse(false))
+                    .toList();
+            var chosen = frValues.isEmpty() ? values : frValues;
+            chosen.forEach(v -> comments.add(v.text()));
+        }
+        return List.copyOf(comments);
     }
 }

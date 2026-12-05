@@ -60,7 +60,8 @@ public class TollEventListener implements ConsumerSeekAware {
 
     private static String provenance(ConsumerRecord<String, String> record) {
         var header = record.headers().lastHeader("x-provenance");
-        return header == null ? null : new String(header.value(), java.nio.charset.StandardCharsets.UTF_8);
+        return header == null || header.value() == null ? null
+                : new String(header.value(), java.nio.charset.StandardCharsets.UTF_8);
     }
 
     /**

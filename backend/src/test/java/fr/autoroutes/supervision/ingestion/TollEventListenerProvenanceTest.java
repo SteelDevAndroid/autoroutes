@@ -45,4 +45,14 @@ class TollEventListenerProvenanceTest {
 
         verify(rejections).publish(eq(0), eq(7L), any(), any(), any(), isNull());
     }
+
+    @Test
+    void unEnTeteDeProvenanceDeValeurNulleNeProvoquePasDErreur() {
+        var record = new ConsumerRecord<>("toll-events", 0, 8L, "gare", "{\"eventId\":\"e2\",\"type\":");
+        record.headers().add("x-provenance", null);
+
+        listener.onRecord(record);
+
+        verify(rejections).publish(eq(0), eq(8L), any(), any(), any(), isNull());
+    }
 }

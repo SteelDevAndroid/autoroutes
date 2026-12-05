@@ -77,6 +77,9 @@ public class TollEventParser {
         var entryStation = type == EventType.EXIT ? optionalText(root, "entryStationName") : null;
         var entryTimeText = type == EventType.EXIT ? optionalText(root, "entryTime") : null;
         var entryTime = entryTimeText == null ? null : parseInstant(entryTimeText, "entryTime");
+        if (entryTime != null && (entryTime.isAfter(eventTime) || entryTime.isAfter(clock.instant().plus(MAX_CLOCK_AHEAD)))) {
+            throw new FieldException(RejectReason.INVALID_FIELD, "entryTime");
+        }
         return new TollEvent(
                 eventId,
                 stationName,

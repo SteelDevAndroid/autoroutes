@@ -38,7 +38,8 @@ public class CollectorApplication {
 
     @Bean
     TrafficPublisher trafficPublisher(KafkaTemplate<String, String> kafka, JsonMapper json, CollectorProperties properties) {
-        return new TrafficPublisher(kafka, json, new TopicNames(properties.topicPrefix()), properties.provenance(), 60);
+        return new TrafficPublisher(kafka, json, new TopicNames(properties.topicPrefix()), properties.provenance(),
+                Math.max(1L, properties.ackTimeout().toSeconds()));
     }
 
     /**
@@ -47,7 +48,8 @@ public class CollectorApplication {
     @Bean
     CollectionScheduler collectionScheduler(CollectorProperties properties, TrafficPublisher publisher, Clock clock,
                                             MeterRegistry meters, KafkaProperties kafkaProperties, JsonMapper json) {
-        var fetcher = new ConditionalFetcher(properties.http().connectTimeout(), properties.http().readTimeout());
+        var fetcher = new ConditionalFetcher(properties.http().connectTimeout(), properties.http().readTimeout(),
+                properties.http().maxResponseBytes());
         var topics = new TopicNames(properties.topicPrefix());
         var runners = new ArrayList<SourceRunner>();
         var disabled = new ArrayList<SourceDescriptor>();

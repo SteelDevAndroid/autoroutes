@@ -14,9 +14,11 @@ public final class RecordSplitter {
     private RecordSplitter() {
     }
 
-    /** Fragments {@code <prefix:tag …>…</prefix:tag>} de premier niveau pour ce nom de balise. */
+    /** Fragments {@code <prefix:tag …>…</prefix:tag>} de premier niveau pour ce nom de balise (hors balises auto-fermantes). */
     public static List<String> split(String document, String tag) {
-        var pattern = Pattern.compile("<(\\w+:)?" + tag + "(?=[\\s>/])[^>]*>.*?</(?:\\w+:)?" + tag + ">", Pattern.DOTALL);
+        var pattern = Pattern.compile(
+                "<(?:[\\w.-]+:)?" + tag + "(?=[\\s>])(?:[^/>]|/(?!>))*?>.*?</(?:[\\w.-]+:)?" + tag + ">",
+                Pattern.DOTALL);
         var matcher = pattern.matcher(document);
         var fragments = new ArrayList<String>();
         while (matcher.find()) {
@@ -27,7 +29,7 @@ public final class RecordSplitter {
 
     /** Le document avant le premier enregistrement : en-tête de publication (période, horodatages). */
     public static String header(String document, String tag) {
-        var matcher = Pattern.compile("<(\\w+:)?" + tag + "(?=[\\s>/])").matcher(document);
+        var matcher = Pattern.compile("<(?:[\\w.-]+:)?" + tag + "(?=[\\s>/])").matcher(document);
         return matcher.find() ? document.substring(0, matcher.start()) : document;
     }
 }

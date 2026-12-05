@@ -209,7 +209,8 @@ public class DirEventsConnector implements TrafficSourceConnector {
                         "situationRecord.type"));
             }
             records.add(new TrafficEvent.Record(r.id(), r.version(), type, r.datexType(), r.validityStatus(),
-                    r.startTime(), r.endTime(), r.locationType(), r.points(), r.roadNumber(), r.direction(), r.comments()));
+                    r.startTime(), r.endTime(), r.locationType(), r.points(), r.roadNumber(), r.prRef(),
+                    r.direction(), r.comments()));
         }
         return new TrafficEvent(1, descriptor.id() + ":" + s.id(), descriptor.id(), s.id(), s.version(), s.severity(),
                 s.versionTime(), List.copyOf(records), recordId);
