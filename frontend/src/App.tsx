@@ -4,6 +4,7 @@ import { loadCapabilities } from './capabilities';
 import { trackReplayProvenance } from './history/replayProvenance';
 import { config } from './config';
 import { DemoEventSource } from './demo/demoEventSource';
+import { buildDemoCoverage, buildDemoEvents, buildDemoMeasurements, buildDemoSources } from './demo/demoTraffic';
 import { buildAxisGroups } from './map/axes';
 import type { AxisGroup } from './map/axes';
 import type { MapController } from './map/mapController';
@@ -34,8 +35,13 @@ import { applyPalette } from './ui/paletteStorage';
 import { hasSeenTour } from './ui/tourStorage';
 import { useCompact } from './ui/useCompact';
 import { ActiveFilters } from './ui/ActiveFilters';
+import { SegmentDetail } from './ui/SegmentDetail';
 import { TopBar } from './ui/TopBar';
 import { ProvenanceBanner } from './ui/ProvenanceBanner';
+import { TrafficEventDetail } from './ui/TrafficEventDetail';
+import { TrafficSourcesPanel } from './ui/TrafficSourcesPanel';
+import { fetchTrafficCoverage, fetchTrafficEvents, fetchTrafficMeasurements, fetchTrafficSources } from './traffic/trafficApi';
+import { useTrafficStore } from './traffic/trafficStore';
 
 function streamFactory(stations: StationCollection): EventSourceFactory {
   if (config.demo) {
@@ -64,6 +70,58 @@ function Dashboard({ stations }: { readonly stations: StationCollection }) {
   const aboutOpen = useUiStore((s) => s.aboutOpen);
   const odLayer = useUiStore((s) => s.layers.od);
   const odFilters = useUiStore((s) => s.odFilters);
+  const selectedIndex = useUiStore((s) => s.selectedIndex);
+  const trafficActive = useTrafficStore((s) => s.measuredLayer || s.eventsLayer || s.sourcesOpen);
+
+  useEffect(() => {
+    if (selectedIndex !== null) {
+      useTrafficStore.getState().clearSelection();
+      useTrafficStore.getState().setSourcesOpen(false);
+    }
+  }, [selectedIndex]);
+
+  useEffect(() => {
+    if (config.demo) {
+      const storeTraffic = useTrafficStore.getState();
+      storeTraffic.setMeasurements(buildDemoMeasurements());
+      storeTraffic.setEvents(buildDemoEvents());
+      storeTraffic.setSources(buildDemoSources());
+      storeTraffic.setCoverage(buildDemoCoverage());
+      return undefined;
+    }
+    if (mode !== 'live' || !trafficActive) {
+      return undefined;
+    }
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let abort: AbortController | undefined;
+    const refresh = async () => {
+      abort = new AbortController();
+      try {
+        const [measurements, events, sources, coverage] = await Promise.all([
+          fetchTrafficMeasurements(abort.signal),
+          fetchTrafficEvents(abort.signal),
+          fetchTrafficSources(abort.signal),
+          fetchTrafficCoverage(abort.signal),
+        ]);
+        if (!disposed) {
+          const t = useTrafficStore.getState();
+          t.setMeasurements(measurements);
+          t.setEvents(events);
+          t.setSources(sources);
+          t.setCoverage(coverage);
+        }
+      } catch (err) {
+        if (!disposed && !(err instanceof DOMException && err.name === 'AbortError')) {
+          useTrafficStore.getState().setError(err instanceof Error ? err.message : 'Erreur de lecture du trafic');
+        }
+      } finally {
+        if (!disposed) timer = setTimeout(() => { void refresh(); }, 30_000);
+      }
+    };
+    void refresh();
+    return () => { disposed = true; clearTimeout(timer); abort?.abort(); };
+  }, [mode, trafficActive]);
 
   useEffect(() => {
     if (config.demo) return undefined;
@@ -356,8 +414,11 @@ function Dashboard({ stations }: { readonly stations: StationCollection }) {
         <StationTooltip stations={stations} store={store} />
         <StationDetail stations={stations} store={store} onFocusStation={focus}
           onFocusFlow={(flow) => { controller.current?.focusFlow(flow); }} />
+        <SegmentDetail />
+        <TrafficEventDetail />
         {!config.demo && <ReplayBar controls={replayControls} />}
         <DiagnosticPanel store={store} />
+        <TrafficSourcesPanel />
       </main>
       <AboutDialog />
       <Tour />

@@ -24,6 +24,14 @@ export const theme = {
   flowMark: '#FFFFFF',
   /** Rampe séquentielle (type cividis) pour la charge ESTIMÉE des tronçons, toujours en tirets. */
   segmentRamp: ['#2B3A55', '#575D6D', '#8F8A6E', '#C8B866', '#F2D45C'],
+  /** Couleurs de trafic routier MESURÉ (vitesse DIR) et d'événements routiers. */
+  trafficFree: '#22C55E',
+  trafficSlow: '#F59E0B',
+  trafficCongested: '#EF4444',
+  trafficStale: '#6E7681',
+  trafficEventHigh: '#F43F5E',
+  trafficEventMedium: '#F59E0B',
+  trafficEventLow: '#38BDF8',
 } as const;
 
 export type Palette = 'default' | 'cvd';
@@ -44,6 +52,13 @@ export const cvdTheme = {
   anomalyMedium: '#E69F00',
   anomalyHigh: '#FF8C4A',
   anomalyCritical: '#FF8C4A',
+  trafficFree: '#009E73',
+  trafficSlow: '#E69F00',
+  trafficCongested: '#D55E00',
+  trafficStale: '#6E7681',
+  trafficEventHigh: '#D55E00',
+  trafficEventMedium: '#E69F00',
+  trafficEventLow: '#56B4E9',
 } as const;
 
 export type Theme = { readonly [K in keyof typeof theme]: (typeof theme)[K] extends readonly string[] ? readonly string[] : string };
@@ -71,6 +86,13 @@ export const lightTheme: Theme = {
   odOrigin: 'rgba(23,105,163,0.12)',
   flowMark: '#163E68',
   segmentRamp: ['#D8E4EF', '#ADCADF', '#719DBF', '#447AA3', '#214E75'],
+  trafficFree: '#15803D',
+  trafficSlow: '#B45309',
+  trafficCongested: '#B91C1C',
+  trafficStale: '#64748B',
+  trafficEventHigh: '#BE123C',
+  trafficEventMedium: '#B45309',
+  trafficEventLow: '#0369A1',
 };
 
 export const lightCvdTheme: Theme = {
@@ -83,6 +105,13 @@ export const lightCvdTheme: Theme = {
   anomalyMedium: '#896000',
   anomalyHigh: '#A8440D',
   anomalyCritical: '#A8440D',
+  trafficFree: '#0072B2',
+  trafficSlow: '#B45309',
+  trafficCongested: '#A8440D',
+  trafficStale: '#64748B',
+  trafficEventHigh: '#9F3D12',
+  trafficEventMedium: '#896000',
+  trafficEventLow: '#2074AC',
 };
 
 export const themeFor = (palette: Palette, appearance: MapAppearance = 'dark'): Theme => appearance === 'light'

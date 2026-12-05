@@ -23,6 +23,11 @@ describe('legendRows', () => {
   it('is empty when nothing is displayed', () => {
     expect(legendRows(layers({ stations: false }), both)).toEqual([]);
   });
+
+  it('includes measured traffic and DIR events only when active', () => {
+    expect(legendRows(layers({ stations: false }), both, { measured: true, events: true }))
+      .toEqual(['measured-traffic', 'traffic-events']);
+  });
 });
 
 describe('segmentScale', () => {

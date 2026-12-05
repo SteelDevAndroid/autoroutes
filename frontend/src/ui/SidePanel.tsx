@@ -6,6 +6,7 @@ import type { StationCollection } from '../map/referentiel';
 import type { StationStore } from '../state/stationStore';
 import { useUiStore } from '../state/uiStore';
 import type { FlowKey } from '../state/uiStore';
+import { useTrafficStore } from '../traffic/trafficStore';
 import { GlassSidebar, SpatialButton } from './Spatial';
 import { Appearance } from './Appearance';
 import { Icon } from './Icon';
@@ -54,6 +55,12 @@ export function SidePanel({ stations, store, onFocus, onFocusAxis, onFocusConces
   const diagnosticOpen = useUiStore((s) => s.diagnosticOpen);
   const toggleDiagnostic = useUiStore((s) => s.toggleDiagnostic);
   const drawerOpen = useUiStore((s) => s.drawerOpen);
+  const measuredLayer = useTrafficStore((s) => s.measuredLayer);
+  const eventsLayer = useTrafficStore((s) => s.eventsLayer);
+  const sourcesOpen = useTrafficStore((s) => s.sourcesOpen);
+  const toggleMeasuredLayer = useTrafficStore((s) => s.toggleMeasuredLayer);
+  const toggleEventsLayer = useTrafficStore((s) => s.toggleEventsLayer);
+  const toggleSourcesOpen = useTrafficStore((s) => s.toggleSourcesOpen);
   const segmentCapability = useUiStore((s) => s.capabilities?.segments);
   const segmentsUnavailable = !config.demo && segmentCapability !== 'READY';
   return (
@@ -94,6 +101,8 @@ export function SidePanel({ stations, store, onFocus, onFocusAxis, onFocusConces
         <label><input type="checkbox" checked={layers.axes} onChange={() => { toggleLayer('axes'); }} /> Noms des autoroutes</label>
         <label><input type="checkbox" checked={layers.od} onChange={() => { toggleLayer('od'); }} /> Flux origine → destination</label>
         <label><input type="checkbox" checked={layers.segments} disabled={segmentsUnavailable} aria-describedby={segmentsUnavailable ? 'segments-availability' : undefined} onChange={() => { toggleLayer('segments'); }} /> Charge des tronçons (estimée)</label>
+        <label><input type="checkbox" checked={measuredLayer} onChange={() => { toggleMeasuredLayer(); }} /> Trafic mesuré (DIR)</label>
+        <label><input type="checkbox" checked={eventsLayer} onChange={() => { toggleEventsLayer(); }} /> Événements routiers (DIR)</label>
         {segmentsUnavailable && <p id="segments-availability" className="note">{segmentCapability === 'DISABLED'
           ? 'Estimation indisponible : aucun graphe routier activé.'
           : segmentCapability === 'STARTING' ? 'Le premier calcul des tronçons est en cours.'
@@ -116,7 +125,8 @@ export function SidePanel({ stations, store, onFocus, onFocusAxis, onFocusConces
       <Appearance /></div></details>
       <section className="side-actions" aria-label="Outils de la carte">
         <SpatialButton type="button" className="icon-button" onClick={() => { onResetView(); if (compact) { useUiStore.getState().setDrawerOpen(false); document.getElementById('drawer-toggle')?.focus(); } }}><Icon name="globe" />Vue France entière</SpatialButton>{' '}
-        <SpatialButton id="diagnostic-toggle" type="button" className="icon-button" onClick={() => { toggleDiagnostic(); if (compact) useUiStore.getState().setDrawerOpen(false); }} aria-expanded={diagnosticOpen}><Icon name="activity" />Diagnostic</SpatialButton>
+        <SpatialButton id="diagnostic-toggle" type="button" className="icon-button" onClick={() => { useTrafficStore.getState().setSourcesOpen(false); toggleDiagnostic(); if (compact) useUiStore.getState().setDrawerOpen(false); }} aria-expanded={diagnosticOpen}><Icon name="activity" />Diagnostic</SpatialButton>{' '}
+        <SpatialButton id="sources-toggle" type="button" className="icon-button" onClick={() => { if (diagnosticOpen) toggleDiagnostic(); toggleSourcesOpen(); if (compact) useUiStore.getState().setDrawerOpen(false); }} aria-expanded={sourcesOpen}>Sources</SpatialButton>
       </section>
     </GlassSidebar>
   );

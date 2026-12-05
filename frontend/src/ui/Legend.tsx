@@ -1,6 +1,7 @@
 import { useAppearanceStore } from '../state/appearanceStore';
 import { themeFor } from '../map/theme';
 import { useUiStore } from '../state/uiStore';
+import { useTrafficStore } from '../traffic/trafficStore';
 import { Section } from './Section';
 import { formatCount } from './format';
 import { legendRows, segmentScale } from './legendModel';
@@ -18,8 +19,11 @@ export function LegendContent({ location = 'panel' }: { readonly location?: 'pan
   const kinds = useUiStore((s) => s.kinds);
   const segments = useUiStore((s) => s.segments);
   const reference = useUiStore((s) => s.segmentReference);
+  const measuredTraffic = useTrafficStore((s) => s.measuredLayer);
+  const trafficEvents = useTrafficStore((s) => s.eventsLayer);
   const scale = segmentScale(segments?.loads ?? [], reference);
-  const rows = legendRows(layers, { echangeur: kinds.has('ECHANGEUR'), pleineVoie: kinds.has('PLEINE_VOIE') });
+  const rows = legendRows(layers, { echangeur: kinds.has('ECHANGEUR'), pleineVoie: kinds.has('PLEINE_VOIE') },
+    { measured: measuredTraffic, events: trafficEvents });
   return (
     <>
       {rows.length === 0 && <p className="note">Aucune couche affichée.</p>}
@@ -50,6 +54,19 @@ export function LegendContent({ location = 'panel' }: { readonly location?: 'pan
         </div>
       )}
       {(layers.od || layers.segments) && <p className="note">Données de péage : le trafic gratuit et les trajets entre deux gares ne sont pas mesurés.</p>}
+      {rows.includes('measured-traffic') && (
+        <div className="legend-scale">
+          <div className="legend-row">
+            <span className="swatch-line" style={{ borderColor: theme.trafficFree }} /> Trafic routier <strong>mesuré</strong> (DIR)
+          </div>
+          <p className="note">Fluide (≥ 85 km/h), ralenti (&lt; 85 km/h), dense (&lt; 50 km/h), périmé (atténué). Sans mesure (concédé) : neutre.</p>
+        </div>
+      )}
+      {rows.includes('traffic-events') && (
+        <div className="legend-row">
+          <span className="swatch" style={{ background: theme.trafficEventHigh }} /> Événements routiers DIR (gravité forte / moyenne / faible)
+        </div>
+      )}
     </>
   );
 }

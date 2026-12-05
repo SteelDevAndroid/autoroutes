@@ -1,10 +1,14 @@
 import { segmentReference } from '../map/segmentLoads';
 import type { LayerVisibility } from '../state/uiStore';
 
-export type LegendRowId = 'echangeur' | 'pleine-voie' | 'stale' | 'od' | 'segments' | 'axes';
+export type LegendRowId = 'echangeur' | 'pleine-voie' | 'stale' | 'od' | 'segments' | 'axes' | 'measured-traffic' | 'traffic-events';
 
 /** La légende ne décrit que ce qui est affiché : une ligne par couche active, dans l'ordre de lecture. */
-export function legendRows(layers: LayerVisibility, kinds: { echangeur: boolean; pleineVoie: boolean }): LegendRowId[] {
+export function legendRows(
+  layers: LayerVisibility,
+  kinds: { echangeur: boolean; pleineVoie: boolean },
+  traffic: { measured: boolean; events: boolean } = { measured: false, events: false },
+): LegendRowId[] {
   const rows: LegendRowId[] = [];
   if (layers.stations) {
     if (kinds.echangeur) rows.push('echangeur');
@@ -14,6 +18,8 @@ export function legendRows(layers: LayerVisibility, kinds: { echangeur: boolean;
   if (layers.axes) rows.push('axes');
   if (layers.od) rows.push('od');
   if (layers.segments) rows.push('segments');
+  if (traffic.measured) rows.push('measured-traffic');
+  if (traffic.events) rows.push('traffic-events');
   return rows;
 }
 

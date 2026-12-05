@@ -15,8 +15,10 @@ import type { QualityLevel } from '../animation/frameLoop';
 import { StationAnimator } from '../animation/stationAnimator';
 import { EMPTY_OD_VIEW } from '../od/odTypes';
 import type { OdView } from '../od/odTypes';
-import type { Feature, LineString } from 'geojson';
+import type { Feature, FeatureCollection, LineString, Point } from 'geojson';
 import type { OdProperties } from './odGeometry';
+import { speedBucket } from '../traffic/trafficLabels';
+import type { TrafficEvent, TrafficMeasurement } from '../traffic/trafficTypes';
 import type { StationStore } from '../state/stationStore';
 import type { FlowKey, HoveredStation, LayerVisibility } from '../state/uiStore';
 import { readConcessionBounds } from './concessionBounds';
@@ -55,6 +57,8 @@ export interface MapControllerOptions {
   readonly onAxisHover: (axis: string | null) => void;
   readonly onAxisClick: (axis: string) => void;
   readonly onTrafficOverviewChange?: (overview: boolean) => void;
+  readonly onSelectTrafficSegment?: (segmentId: string | null, siteId: string | null) => void;
+  readonly onSelectTrafficEvent?: (eventId: string | null) => void;
 }
 
 const STATION_LAYERS = ['stations', 'stations-halo', 'stations-anomalies', 'stations-axis', 'stations-selected-casing', 'stations-selected'] as const;
@@ -127,6 +131,9 @@ export class MapController {
   private cameraRequest = 0;
   private anomaliesVisible = true;
   private stationsVisible = true;
+  private measuredTrafficVisible = false;
+  private trafficEventsVisible = false;
+  private measuredSegmentStates = new Set<string>();
   private readonly flowPresence = new Presence(FLOW_FADE_MS);
   private flowFeatures: ReadonlyMap<string, Feature<LineString, OdProperties>> = new Map();
   private flowIds: ReadonlyMap<string, number> = new Map();
@@ -203,6 +210,8 @@ export class MapController {
       this.renderOd();
       this.layoutAxisLabels();
       this.updateTerrain();
+      this.syncMeasuredLayersVisibility();
+      this.syncTrafficEventsVisibility();
     });
     this.map.on('moveend', () => {
       if (this.viewportPending) this.scheduleViewport();
@@ -239,6 +248,27 @@ export class MapController {
       const id = event.features?.[0]?.id;
       this.emitHover(typeof id === 'number' ? { index: id, x: event.point.x, y: event.point.y } : null, options);
     });
+    this.map.on('click', 'traffic-measurements', (event: MapLayerMouseEvent) => {
+      const props = event.features?.[0]?.properties as { segmentId?: unknown; siteId?: unknown } | undefined;
+      const segmentId = typeof props?.segmentId === 'string' && props.segmentId !== '' ? props.segmentId : null;
+      const siteId = typeof props?.siteId === 'string' && props.siteId !== '' ? props.siteId : null;
+      options.onSelectTrafficSegment?.(segmentId, siteId);
+    });
+    this.map.on('click', 'traffic-events', (event: MapLayerMouseEvent) => {
+      const props = event.features?.[0]?.properties as { id?: unknown } | undefined;
+      options.onSelectTrafficEvent?.(typeof props?.id === 'string' ? props.id : null);
+    });
+    this.map.on('click', 'motorways', (event: MapLayerMouseEvent) => {
+      if (!this.measuredTrafficVisible) return;
+      const props = event.features?.[0]?.properties as { segmentId?: unknown } | undefined;
+      if (typeof props?.segmentId === 'string' && props.segmentId !== '') {
+        options.onSelectTrafficSegment?.(props.segmentId, null);
+      }
+    });
+    for (const layer of ['traffic-measurements', 'traffic-events'] as const) {
+      this.map.on('mouseenter', layer, () => { this.map.getCanvas().style.cursor = 'pointer'; });
+      this.map.on('mouseleave', layer, () => { this.map.getCanvas().style.cursor = ''; });
+    }
   }
 
   private watchViewport(): void {
@@ -875,6 +905,107 @@ export class MapController {
     this.whenStyleReady(() => {
       this.map.setLayoutProperty('stations-anomalies', 'visibility', visible && this.stationsVisible ? 'visible' : 'none');
     });
+  }
+
+  setMeasuredTrafficVisible(visible: boolean): void {
+    this.measuredTrafficVisible = visible;
+    this.container.dataset.measuredTraffic = visible ? 'on' : 'off';
+    this.whenStyleReady(() => {
+      this.syncMeasuredLayersVisibility();
+    });
+  }
+
+  setMeasuredTraffic(measurements: readonly TrafficMeasurement[]): void {
+    this.whenStyleReady(() => {
+      const features: Feature<Point>[] = [];
+      const nextSegments = new Map<string, string>();
+      for (const m of measurements) {
+        const bucket = speedBucket(m.speedKmh, m.freshness);
+        if (m.latitude !== null && m.longitude !== null) {
+          features.push({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [m.longitude, m.latitude] },
+            properties: {
+              id: m.id,
+              siteId: m.siteId,
+              segmentId: m.segmentId ?? '',
+              bucket,
+              freshness: m.freshness,
+              roadRef: m.roadRef ?? '',
+            },
+          });
+        }
+        if (m.displayable && m.segmentId !== null) {
+          nextSegments.set(m.segmentId, bucket);
+        }
+      }
+      const geojson: FeatureCollection<Point> = { type: 'FeatureCollection', features };
+      const source = this.map.getSource<GeoJSONSource>(SOURCE.trafficMeasurements);
+      if (source !== undefined) {
+        source.setData(geojson).catch(reportError);
+      }
+      if (this.options.style.motorwaysUrl !== null && this.map.getSource(SOURCE.motorways) !== undefined) {
+        const target = (id: string) => ({ source: SOURCE.motorways, sourceLayer: MOTORWAYS_SOURCE_LAYER, id });
+        for (const previousId of this.measuredSegmentStates) {
+          if (!nextSegments.has(previousId)) {
+            this.map.removeFeatureState(target(previousId), 'measuredBucket');
+          }
+        }
+        for (const [id, measuredBucket] of nextSegments) {
+          this.map.setFeatureState(target(id), { measuredBucket });
+        }
+        this.measuredSegmentStates = new Set(nextSegments.keys());
+      }
+    });
+  }
+
+  setTrafficEventsVisible(visible: boolean): void {
+    this.trafficEventsVisible = visible;
+    this.container.dataset.trafficEvents = visible ? 'on' : 'off';
+    this.whenStyleReady(() => {
+      this.syncTrafficEventsVisibility();
+    });
+  }
+
+  setTrafficEvents(events: readonly TrafficEvent[]): void {
+    this.whenStyleReady(() => {
+      const features: Feature<Point>[] = [];
+      for (const event of events) {
+        const firstPoint = event.records.flatMap((r) => r.points ?? [])[0];
+        if (firstPoint === undefined) continue;
+        features.push({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [firstPoint.longitude, firstPoint.latitude] },
+          properties: {
+            id: event.id,
+            severity: (event.severity ?? 'medium').toLowerCase(),
+            type: event.records[0]?.type ?? 'OTHER',
+          },
+        });
+      }
+      const source = this.map.getSource<GeoJSONSource>(SOURCE.trafficEvents);
+      if (source !== undefined) {
+        source.setData({ type: 'FeatureCollection', features }).catch(reportError);
+      }
+    });
+  }
+
+  private syncMeasuredLayersVisibility(): void {
+    const visibility = this.measuredTrafficVisible ? 'visible' : 'none';
+    for (const id of ['segments-measured', 'traffic-measurements']) {
+      if (this.map.getLayer(id) !== undefined) {
+        this.map.setLayoutProperty(id, 'visibility', visibility);
+      }
+    }
+  }
+
+  private syncTrafficEventsVisibility(): void {
+    const visibility = this.trafficEventsVisible ? 'visible' : 'none';
+    for (const id of ['traffic-events-ring', 'traffic-events']) {
+      if (this.map.getLayer(id) !== undefined) {
+        this.map.setLayoutProperty(id, 'visibility', visibility);
+      }
+    }
   }
 
   setKinds(kinds: ReadonlySet<StationKind>): void {

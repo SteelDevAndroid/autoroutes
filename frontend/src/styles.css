@@ -467,3 +467,30 @@ input[type='checkbox'] { width: 16px; height: 16px; margin: 0; flex-shrink: 0; a
 }
 
 .selection-clear { margin-top: 10px; font-size: var(--text-caption); }
+
+.traffic-sources { max-height: calc(100dvh - 140px); overflow-y: auto; width: min(440px, calc(100vw - 32px)); }
+.traffic-coverage-grid { display: grid; gap: var(--space-2); margin: var(--space-3) 0; }
+.traffic-coverage-card { padding: var(--space-3); border: 1px solid var(--panel-border); border-radius: var(--radius); background: var(--surface-elevated); }
+.traffic-coverage-header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.traffic-coverage-ratio { font-size: var(--text-section); font-weight: 700; color: var(--accent); }
+.traffic-source-list { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-2); }
+.traffic-source-item { padding: var(--space-3); border: 1px solid var(--panel-border); border-radius: var(--radius); }
+.traffic-source-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-1); }
+.traffic-source-meta { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); font-size: var(--text-caption); margin: var(--space-2) 0 0; }
+.traffic-source-meta dt { color: var(--text-muted); }
+.traffic-source-meta dd { margin: 0; text-align: right; }
+
+.traffic-status-badge, .traffic-freshness-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: var(--text-caption); font-weight: 600; border: 1px solid var(--panel-border); }
+.traffic-status-badge.status-active, .traffic-freshness-badge.freshness-realtime { color: var(--ok); border-color: var(--ok); }
+.traffic-freshness-badge.freshness-recent { color: var(--accent); border-color: var(--accent); }
+.traffic-status-badge.status-stale, .traffic-freshness-badge.freshness-degraded { color: var(--warn); border-color: var(--warn); }
+.traffic-status-badge.status-error, .traffic-status-badge.status-suspended, .traffic-freshness-badge.freshness-stale { color: var(--danger); border-color: var(--danger); }
+.traffic-status-badge.status-disabled, .traffic-status-badge.status-unavailable { color: var(--text-muted); }
+
+.traffic-freshness-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: var(--space-3) 0; }
+.traffic-history-box { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--panel-border); }
+.traffic-history-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+.traffic-step-toggle { display: flex; gap: var(--space-1); }
+.traffic-step-toggle .icon-button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.traffic-uncovered { margin-top: var(--space-3); padding: var(--space-3); border: 1px dashed var(--panel-border); border-radius: var(--radius); }
+.traffic-event-descriptions { margin: var(--space-3) 0 0; padding-left: 18px; display: grid; gap: var(--space-2); font-size: var(--text-small); }

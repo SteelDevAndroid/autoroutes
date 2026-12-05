@@ -1,5 +1,6 @@
 import type { EventSourceLike } from '../realtime/streamClient';
 import type { OdFlow, StationMetrics, StreamMessage } from '../realtime/protocol';
+import { buildDemoSources } from './demoTraffic';
 import { DEMO_ANOMALIES } from './stationAnomalies';
 
 export interface DemoStation {
@@ -55,6 +56,9 @@ export class DemoEventSource implements EventSourceLike {
     this.emit({ ...this.envelope('snapshot'), seq: this.seq, payload: { stations: this.allMetrics(), referentielVersion: 'demo' } });
     this.emitFreshness();
     this.emitOd();
+    for (const source of buildDemoSources()) {
+      this.emit({ ...this.envelope('traffic-source'), payload: source });
+    }
     this.timers.push(window.setInterval(() => { this.tick(); }, 1_000));
     this.timers.push(window.setInterval(() => { this.emitOd(); this.emitFreshness(); }, 10_000));
     this.timers.push(window.setInterval(() => { this.emit({ ...this.envelope('heartbeat'), payload: {} }); }, 15_000));
