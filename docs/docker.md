@@ -80,7 +80,7 @@ Avec la supervision (Prometheus, Alertmanager et Grafana) : mettre `COMPOSE_PROF
 | Profil | Services | Usage |
 |---|---|---|
 | `full` | `simulator`, `kafka`, `kafka-init`, `postgres`, `backend`, `frontend-live` | Pile applicative complète. Les événements sont **simulés** (marqués `simulated: true`) |
-| `monitoring` | `prometheus`, `alertmanager`, `grafana` | Métriques, 14 alertes acheminées, tableau de bord. À combiner avec `full` |
+| `monitoring` | `prometheus`, `alertmanager`, `grafana` | Métriques, 17 alertes acheminées, tableaux de bord (`supervision-gares` et `collecteur-trafic` ; découverte DNS automatique de `collector:8082` quand le profil `traffic` est actif). À combiner avec `full` |
 | `auth` | `keycloak` | Keycloak (OIDC) de développement, royaume `supervision` importé. Avec `SUPERVISION_PROFILE=auth`, la connexion devient obligatoire pour le backend. À combiner avec `full` |
 | `traffic` | `collector` | Trafic routier **réel** : flux ouverts Bison Futé – DIR (réseau non concédé) vers Kafka, topics préfixés `tra.` ([sources](sources-trafic.md), [ADR](adr/0001-trafic-multi-sources.md)). Demande un accès à Internet ; à combiner avec `full`. Activé par `.env.example` |
 | `mcp` | `mcp-anomalies` | Serveur MCP : un agent déclare les anomalies des gares (`docs/mcp-anomalies.md`). À combiner avec `full` (Kafka), et avec `auth` + `MCP_SECURITY_ENABLED=true` pour exiger un jeton |

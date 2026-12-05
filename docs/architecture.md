@@ -16,7 +16,7 @@ flowchart TD
     I --> B
 ```
 
-Le **collecteur de trafic** (`collector/`, profil Compose `traffic`) lit les flux ouverts de trafic routier, les normalise et les publie dans Kafka, sous les topics préfixés `tra.` : mesures, événements, sites, santé des sources et rejets `.dlq`. Il ne touche ni aux topics ni au contrat des péages. Le backend ne lit jamais un fournisseur directement ; sa consommation des topics de trafic arrive à l'étape 5 de la [phase 4](adr/0001-trafic-multi-sources.md).
+Le **collecteur de trafic** (`collector/`, profil Compose `traffic`) lit les flux ouverts de trafic routier, les normalise et les publie dans Kafka, sous les topics préfixés `tra.` : mesures, événements, sites, santé des sources et rejets `.dlq`. Il ne touche ni aux topics ni au contrat des péages. Le backend ne lit jamais un fournisseur directement : le module `traffic` (étape 5 de la [phase 4](adr/0001-trafic-multi-sources.md)) consomme ces topics de façon idempotente dans PostgreSQL (`V6__traffic.sql`), expose `/api/v1/traffic/*` et relaie les deltas `traffic-*` sur le flux SSE.
 
 Le backend est un monolithe modulaire avec un écrivain unique pour l’agrégation. Le navigateur reçoit les agrégats par API et SSE, sans connexion directe à Kafka. Le serveur MCP des anomalies publie les déclarations via la chaîne applicative ; sa configuration est décrite dans [MCP](mcp-anomalies.md).
 
@@ -28,6 +28,7 @@ Le backend est un monolithe modulaire avec un écrivain unique pour l’agrégat
 | `history` | Persistance et requêtes des agrégats historiques |
 | `assignment` | Rattachement au graphe, chemins rapides et charges estimées |
 | `diffusion` | Connexions SSE, reprise et contre-pression par client |
+| `traffic` | Consommation Kafka `tra.*`, rattachement, fraîcheur, historique (`V6`), API `/api/v1/traffic/*` et deltas SSE |
 | `api`, `security` | REST, administration, session OIDC et contrôle d’accès |
 
 Les frontières de modules sont vérifiées par les tests Spring Modulith. Le [guide CI](ci.md) décrit les contrôles exécutés ; les [protections de performances](performance.md) détaillent les files bornées et les recherches concurrentes.

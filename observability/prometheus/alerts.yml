@@ -125,3 +125,29 @@ groups:
         annotations:
           summary: Plus de 450 clients SSE (limite 500)
           description: Au-delà de 500, les nouvelles connexions reçoivent un 429.
+
+  - name: supervision-trafic
+    rules:
+      - alert: CollecteurSourcePerimee
+        expr: traffic_collector_source_status == 1
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Source trafic périmée : {{ $labels.source }}"
+          description: La source reste joignable mais aucune donnée neuve ou observation récente n'a été reçue dans le délai attendu.
+
+      - alert: CollecteurSourceEnErreur
+        expr: traffic_collector_source_status == 2
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Source trafic en erreur : {{ $labels.source }}"
+          description: Des échecs consécutifs de collecte se produisent sur cette source DIR.
+
+      - alert: CollecteurSourceSuspendue
+        expr: traffic_collector_source_status == 3
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "Source trafic suspendue : {{ $labels.source }}"
+          description: La source est temporairement suspendue après trop d'échecs consécutifs.

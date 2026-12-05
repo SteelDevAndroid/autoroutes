@@ -75,12 +75,15 @@ public class PartitionManager {
     PartitionManager(JdbcClient jdbc, SupervisionProperties properties) {
         this.jdbc = jdbc;
         var history = properties.history();
+        var traffic = properties.traffic();
         this.specs = List.of(
                 new Spec("station_minute", Granularity.DAY, false, history.minuteRetention()),
                 new Spec("station_quarter", Granularity.MONTH, false, history.quarterRetention()),
                 new Spec("station_hour", Granularity.YEAR, false, history.hourRetention()),
                 new Spec("od_hour", Granularity.MONTH, false, history.odHourRetention()),
-                new Spec("od_day", Granularity.YEAR, true, history.odDayRetention()));
+                new Spec("od_day", Granularity.YEAR, true, history.odDayRetention()),
+                new Spec("traffic_measurement_6min", Granularity.DAY, false, traffic.measurementRetention()),
+                new Spec("traffic_measurement_hour", Granularity.YEAR, false, traffic.hourRetention()));
     }
 
     /** Garantit l'existence de la partition couvrant {@code day} ; le cache n'est alimenté qu'après validation de la transaction. */

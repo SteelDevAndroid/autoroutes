@@ -19,3 +19,12 @@ scrape_configs:
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]
+  # Découverte DNS conditionnelle : 0 cible quand le profil « traffic » est éteint, découverte automatique sinon.
+  - job_name: collector
+    metrics_path: /actuator/prometheus
+    dns_sd_configs:
+      - names:
+          - collector
+        type: A
+        port: 8082
+        refresh_interval: 30s
