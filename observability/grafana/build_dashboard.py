@@ -89,6 +89,8 @@ panels = [
            [target('sum by (uri) (rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[1m]))', "{{uri}}")], 12, 36, unit="reqps"),
 ]
 
+OUT_COLLECTOR = Path(__file__).parent / "dashboards" / "collecteur-trafic.json"
+
 dashboard = {
     "uid": "supervision-gares",
     "title": "Supervision des gares de péage",
@@ -105,3 +107,47 @@ dashboard = {
 }
 OUT.write_text(json.dumps(dashboard, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 print(f"{OUT} : {len(panels)} panneaux")
+
+panel_id = 0
+collector_panels = [
+    stat("État des sources", "max(traffic_collector_source_status)", 0, w=8,
+         mappings=[(0, "ACTIVE", "green"), (1, "PÉRIMÉE", "orange"), (2, "ERREUR", "red"), (3, "SUSPENDUE", "red"), (4, "DÉSACTIVÉE", "blue")],
+         thresholds=[("orange", 1), ("red", 2), ("blue", 4)],
+         description="Pire statut parmi les connecteurs DIR actifs (0=ACTIVE, 1=STALE, 2=ERROR, 3=SUSPENDED, 4=DISABLED)."),
+    stat("Échecs consécutifs", "max(traffic_collector_source_consecutive_failures)", 8, w=8,
+         thresholds=[("orange", 1), ("red", 5)], description="Nombre maximal d'échecs consécutifs de collecte."),
+    stat("Alertes trafic", 'count(ALERTS{alertstate="firing",alertname=~"Collecteur.*"}) or vector(0)', 16, w=8,
+         thresholds=[("orange", 1), ("red", 2)]),
+
+    series("Statut par source",
+           [target("traffic_collector_source_status", "{{source}}")], 0, 4, unit="short",
+           description="0=ACTIVE, 1=STALE, 2=ERROR, 3=SUSPENDED, 4=DISABLED."),
+    series("Âge de la dernière observation et du dernier succès (s)",
+           [target("time() - (traffic_collector_source_last_observed_epoch_seconds > 0)", "observation {{source}}"),
+            target("time() - (traffic_collector_source_last_success_epoch_seconds > 0)", "succès {{source}}", "B")],
+           12, 4, unit="s",
+           description="Temps écoulé depuis la dernière observation mesurée et le dernier succès HTTP."),
+    series("Enregistrements collectés (/min)",
+           [target("sum by (source, kind) (rate(traffic_collector_records_total[5m])) * 60", "{{source}} / {{kind}}")],
+           0, 12, unit="opm", stack=True),
+    series("Durée moyenne des collectes (s)",
+           [target("sum by (source, outcome) (rate(traffic_collector_fetch_duration_seconds_sum[5m])) / clamp_min(sum by (source, outcome) (rate(traffic_collector_fetch_duration_seconds_count[5m])), 1e-9)", "{{source}} ({{outcome}})")],
+           12, 12, unit="s"),
+]
+
+collector_dashboard = {
+    "uid": "collecteur-trafic",
+    "title": "Collecte du trafic routier (DIR)",
+    "tags": ["trafic", "dir", "kafka", "collecteur"],
+    "timezone": "Europe/Paris",
+    "refresh": "30s",
+    "schemaVersion": 41,
+    "version": 1,
+    "time": {"from": "now-3h", "to": "now"},
+    "editable": False,
+    "panels": collector_panels,
+    "templating": {"list": []},
+    "annotations": {"list": []},
+}
+OUT_COLLECTOR.write_text(json.dumps(collector_dashboard, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+print(f"{OUT_COLLECTOR} : {len(collector_panels)} panneaux")

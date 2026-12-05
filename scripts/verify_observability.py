@@ -19,7 +19,7 @@ import urllib.request
 PROMETHEUS = os.environ.get("PROMETHEUS_URL", "http://localhost:9090")
 GRAFANA = os.environ.get("GRAFANA_URL", "http://localhost:3000")
 AUTH = "admin:" + os.environ.get("GRAFANA_PASSWORD", "changez-moi")
-EXPECTED_RULES = 14
+EXPECTED_RULES = 17
 
 
 def get(url, auth=None):
@@ -58,6 +58,13 @@ def failures_once():
             result = get(f"{PROMETHEUS}/api/v1/query?query=" + urllib.parse.quote(target["expr"]))["data"]["result"]
             if not result:
                 problems.append(f"panneau « {panel['title']} » : aucune donnée pour {target['expr']}")
+    collector_dashboard = get(f"{GRAFANA}/api/dashboards/uid/collecteur-trafic", AUTH)["dashboard"]
+    if "collector" in jobs:
+        for panel in collector_dashboard["panels"]:
+            for target in panel["targets"]:
+                result = get(f"{PROMETHEUS}/api/v1/query?query=" + urllib.parse.quote(target["expr"]))["data"]["result"]
+                if not result:
+                    problems.append(f"panneau collecteur « {panel['title']} » : aucune donnée pour {target['expr']}")
     return problems, len(dashboard["panels"]), len(rules)
 
 
