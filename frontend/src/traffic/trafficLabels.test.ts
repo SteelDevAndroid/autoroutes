@@ -8,6 +8,7 @@ import {
   severityLabel,
   sourceStatusLabel,
   speedBucket,
+  trafficStatusLabel,
 } from './trafficLabels';
 
 describe('trafficLabels', () => {
@@ -37,5 +38,21 @@ describe('trafficLabels', () => {
     expect(eventCategory('MAINTENANCE_WORKS')).toBe('works');
     expect(severityLabel('high')).toBe('Élevée');
     expect(sourceStatusLabel('UNAVAILABLE')).toContain('identifiants absents');
+  });
+
+  it('maps Traficolor statuses cleanly while respecting stale measurements', () => {
+    expect(trafficStatusLabel('freeFlow')).toBe('Fluide');
+    expect(trafficStatusLabel('heavy')).toBe('Dense');
+    expect(trafficStatusLabel('congested')).toBe('Bouchonné');
+    expect(trafficStatusLabel('impossible')).toBe('Bloqué');
+    expect(trafficStatusLabel('unknown')).toBe('Inconnu');
+    expect(trafficStatusLabel(null)).toBe('–');
+
+    expect(speedBucket(null, 'REALTIME', 'freeFlow')).toBe('free');
+    expect(speedBucket(null, 'REALTIME', 'heavy')).toBe('slow');
+    expect(speedBucket(null, 'REALTIME', 'congested')).toBe('congested');
+    expect(speedBucket(null, 'REALTIME', 'impossible')).toBe('congested');
+    expect(speedBucket(null, 'REALTIME', 'unknown')).toBe('unknown');
+    expect(speedBucket(null, 'STALE', 'freeFlow')).toBe('stale');
   });
 });

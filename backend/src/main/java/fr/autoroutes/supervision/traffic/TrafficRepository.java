@@ -346,19 +346,25 @@ class TrafficRepository {
     public List<LatestMeasurementRow> findLatestMeasurements(String segmentId) {
         var sql = """
                 select m.id, m.source_id, m.measurement_site_id,
-                       coalesce(s.operator, sm.operator) as operator,
-                       coalesce(s.road_ref, sm.axis) as road_ref,
-                       s.direction, s.latitude, s.longitude,
-                       sm.segment_id, sm.concession_id,
-                       coalesce(sm.network, sh.network, 'NON_CONCEDED') as network,
-                       sm.match_method, sm.match_confidence,
+                       coalesce(s.operator, sm.operator, s_ref.operator, sm_ref.operator) as operator,
+                       coalesce(s.road_ref, sm.axis, s_ref.road_ref, sm_ref.axis) as road_ref,
+                       coalesce(s.direction, s_ref.direction) as direction,
+                       coalesce(s.latitude, s_ref.latitude) as latitude,
+                       coalesce(s.longitude, s_ref.longitude) as longitude,
+                       coalesce(sm.segment_id, sm_ref.segment_id) as segment_id,
+                       coalesce(sm.concession_id, sm_ref.concession_id) as concession_id,
+                       coalesce(sm.network, sm_ref.network, sh.network, 'NON_CONCEDED') as network,
+                       coalesce(sm.match_method, sm_ref.match_method) as match_method,
+                       coalesce(sm.match_confidence, sm_ref.match_confidence) as match_confidence,
                        m.observed_at, m.published_at, m.collected_at, m.period_seconds,
                        m.speed_kmh, m.flow_veh_per_hour, m.traffic_status
                 from traffic_measurement_latest m
                 left join traffic_site s on s.source_id = m.source_id and s.site_id = m.measurement_site_id
+                left join traffic_site s_ref on m.source_id = 'dir-traficolor' and s_ref.source_id = 'dir-qtv' and s_ref.site_id = m.measurement_site_id
                 left join traffic_site_match sm on sm.source_id = m.source_id and sm.site_id = m.measurement_site_id
+                left join traffic_site_match sm_ref on m.source_id = 'dir-traficolor' and sm_ref.source_id = 'dir-qtv' and sm_ref.site_id = m.measurement_site_id
                 left join traffic_source_health sh on sh.source_id = m.source_id
-                """ + (segmentId != null ? "where sm.segment_id = :segmentId " : "") + """
+                """ + (segmentId != null ? "where coalesce(sm.segment_id, sm_ref.segment_id) = :segmentId " : "") + """
                 order by m.source_id, m.measurement_site_id""";
         var spec = jdbc.sql(sql);
         if (segmentId != null) {

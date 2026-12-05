@@ -89,11 +89,40 @@ export function formatFlow(vehPerHour: number | null): string {
   return vehPerHour === null ? '–' : `${formatCount(Math.round(vehPerHour))} véh./h`;
 }
 
+const TRAFFIC_STATUS_LABELS: Readonly<Record<string, string>> = {
+  freeflow: 'Fluide',
+  heavy: 'Dense',
+  congested: 'Bouchonné',
+  impossible: 'Bloqué',
+  unknown: 'Inconnu',
+};
+
+export function trafficStatusLabel(status: string | null): string {
+  if (status === null || status === '') return '–';
+  return TRAFFIC_STATUS_LABELS[status.toLowerCase()] ?? status;
+}
+
 /** Une mesure périmée bascule toujours dans la catégorie visuelle « stale », jamais comme temps réel. */
-export function speedBucket(speedKmh: number | null, freshness: TrafficFreshness): SpeedBucket {
+export function speedBucket(
+  speedKmh: number | null,
+  freshness: TrafficFreshness,
+  trafficStatus: string | null = null,
+): SpeedBucket {
   if (freshness === 'STALE') return 'stale';
-  if (speedKmh === null) return 'unknown';
-  if (speedKmh < 50) return 'congested';
-  if (speedKmh < 85) return 'slow';
-  return 'free';
+  if (speedKmh !== null) {
+    if (speedKmh < 50) return 'congested';
+    if (speedKmh < 85) return 'slow';
+    return 'free';
+  }
+  switch (trafficStatus?.toLowerCase()) {
+    case 'freeflow':
+      return 'free';
+    case 'heavy':
+      return 'slow';
+    case 'congested':
+    case 'impossible':
+      return 'congested';
+    default:
+      return 'unknown';
+  }
 }

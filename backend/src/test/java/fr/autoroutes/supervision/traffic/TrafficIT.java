@@ -254,6 +254,36 @@ class TrafficIT {
             // 10. Flux SSE contient traffic-delta, traffic-event et traffic-source.
             await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
                     assertThat(sseEvents).contains("traffic-delta", "traffic-event", "traffic-source"));
+
+            // 11. Traficolor DIR partage le référentiel de stations/rattachements dir-qtv sans fausser la couverture.
+            var traficolor = measurementJson("dir-traficolor", "SITE-A7", recentObservedAt, null, null, "heavy", 60);
+            kafka.send("tra.traffic-measurements", "SITE-A7", traficolor).get();
+            await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> {
+                var bySource = get("/api/v1/traffic/measurements?source=dir-traficolor");
+                assertThat(bySource.size()).isEqualTo(1);
+                var item = bySource.get(0);
+                assertThat(item.path("siteId").asString()).isEqualTo("SITE-A7");
+                assertThat(item.path("segmentId").asString()).isEqualTo("seg-a7-1");
+                assertThat(item.path("displayable").asBoolean()).isTrue();
+                assertThat(item.path("latitude").asDouble()).isEqualTo(45.4);
+                assertThat(item.path("longitude").asDouble()).isEqualTo(4.82);
+                assertThat(item.path("speedKmh").isNull()).isTrue();
+                assertThat(item.path("flowVehPerHour").isNull()).isTrue();
+                assertThat(item.path("trafficStatus").asString()).isEqualTo("heavy");
+                assertThat(item.path("freshness").asString()).isEqualTo("REALTIME");
+            });
+
+            var segWithBoth = get("/api/v1/traffic/segments/seg-a7-1");
+            assertThat(segWithBoth.path("covered").asBoolean()).isTrue();
+            assertThat(segWithBoth.path("measurements").size()).isEqualTo(2);
+            assertThat(segWithBoth.path("measurements").get(0).path("sourceId").asString()).isEqualTo("dir-qtv");
+            assertThat(segWithBoth.path("measurements").get(1).path("sourceId").asString()).isEqualTo("dir-traficolor");
+
+            var coverageAfterTraficolor = get("/api/v1/traffic/coverage");
+            assertThat(coverageAfterTraficolor.path("nonConceded").path("sitesDisplayable").asInt()).isEqualTo(1);
+            assertThat(coverageAfterTraficolor.path("nonConceded").path("coveredSegments").asInt()).isEqualTo(1);
+            assertThat(coverageAfterTraficolor.path("nonConceded").path("recentSegmentRatio").asDouble()).isEqualTo(1.0);
+            assertThat(coverageAfterTraficolor.path("conceded").path("recentSegmentRatio").asDouble()).isEqualTo(0.0);
         } finally {
             reader.close();
             sseThread.join(1_000);
@@ -262,6 +292,11 @@ class TrafficIT {
     }
 
     private String measurementJson(String sourceId, String siteId, Instant observedAt, Double speed, Integer flow) {
+        return measurementJson(sourceId, siteId, observedAt, speed, flow, null, 360);
+    }
+
+    private String measurementJson(String sourceId, String siteId, Instant observedAt, Double speed, Integer flow,
+                                   String trafficStatus, int periodSeconds) {
         var map = new java.util.LinkedHashMap<String, Object>();
         map.put("schemaVersion", 1);
         map.put("id", sourceId + ":" + siteId + ":" + observedAt);
@@ -269,12 +304,12 @@ class TrafficIT {
         map.put("sourceRecordId", siteId + "-1");
         map.put("measurementSiteId", siteId);
         map.put("observedAt", observedAt.toString());
-        map.put("periodSeconds", 360);
+        map.put("periodSeconds", periodSeconds);
         map.put("publishedAt", observedAt.plusSeconds(30).toString());
         map.put("collectedAt", observedAt.plusSeconds(40).toString());
         map.put("speedKmh", speed);
         map.put("flowVehPerHour", flow);
-        map.put("trafficStatus", null);
+        map.put("trafficStatus", trafficStatus);
         map.put("rawRecordId", siteId + "@" + observedAt);
         return json.writeValueAsString(map);
     }
