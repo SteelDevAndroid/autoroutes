@@ -11,6 +11,9 @@ updates:
   - package-ecosystem: maven
     directory: /collector
     schedule: { interval: weekly }
+  - package-ecosystem: maven
+    directory: /mcp-anomalies
+    schedule: { interval: weekly }
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: weekly }
@@ -28,6 +31,12 @@ updates:
     schedule: { interval: weekly }
   - package-ecosystem: docker
     directory: /collector
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /mcp-anomalies
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /cartographie
     schedule: { interval: weekly }
   - package-ecosystem: github-actions
     directory: /

@@ -35,8 +35,10 @@ Sous Windows, depuis PowerShell (Docker Desktop démarré) :
 
 ```powershell
 .\start.ps1 -Monitoring -Build             # première construction ou code modifié
+.\start.ps1 -Traffic -Monitoring -Build    # pile complète + collecteur de trafic réel Bison Futé – DIR + supervision
 .\start.ps1 -Monitoring                    # lancement courant, sans reconstruction forcée
 .\start.ps1 -Monitoring -CheckOnly         # diagnostic seul, sans changement
+.\start.ps1 -Traffic -Mcp -CheckOnly       # diagnostic avec profils traffic et mcp
 .\start.ps1 -Mode demo -Build              # interface et simulation dans le navigateur
 .\start.ps1 -Auth -Monitoring -Build       # pile complète + connexion Keycloak
 ```

@@ -5,7 +5,11 @@ Lance la pile locale et vérifie les identifiants déjà persistés, sans modifi
 .EXAMPLE
 .\start.ps1 -Monitoring -Build
 .EXAMPLE
+.\start.ps1 -Traffic -Monitoring -Build
+.EXAMPLE
 .\start.ps1 -CheckOnly -Monitoring
+.EXAMPLE
+.\start.ps1 -Traffic -Mcp -CheckOnly
 .EXAMPLE
 .\start.ps1 -Mode demo -Build
 #>
@@ -14,6 +18,8 @@ param(
     [ValidateSet('full', 'demo')][string]$Mode = 'full',
     [switch]$Monitoring,
     [switch]$Auth,
+    [switch]$Traffic,
+    [switch]$Mcp,
     [switch]$Build,
     [switch]$CheckOnly,
     [switch]$WithoutBasemap,
@@ -87,13 +93,15 @@ function Show-Urls($Config) {
         Write-Host "Prometheus : http://localhost:$($Config.services.prometheus.ports[0].published)"
         Write-Host "Alertmanager : http://localhost:$($Config.services.alertmanager.ports[0].published)"
     }
+    if ($Traffic) { Write-Host 'Collecteur trafic : actif (flux ouverts Bison Futé – DIR → Kafka tra.*)' }
+    if ($Mcp) { Write-Host "Serveur MCP : http://localhost:$($Config.services.'mcp-anomalies'.ports[0].published)/mcp" }
     if ($Auth) { Write-Host "Keycloak : http://localhost:$($Config.services.keycloak.ports[0].published)" }
     Write-Host 'Arrêt en conservant les données : docker compose down'
 }
 
 try {
-    if ($Mode -eq 'demo' -and ($Monitoring -or $Auth -or $GraphFile)) {
-        throw 'Le mode demo est exclusif avec Monitoring, Auth et GraphFile. Choisir le mode full pour ces options.'
+    if ($Mode -eq 'demo' -and ($Monitoring -or $Auth -or $Traffic -or $Mcp -or $GraphFile)) {
+        throw 'Le mode demo est exclusif avec Monitoring, Auth, Traffic, Mcp et GraphFile. Choisir le mode full pour ces options.'
     }
     if ($WithoutBasemap -and -not ($Build -or $CheckOnly)) {
         throw 'WithoutBasemap modifie les paramètres de compilation : ajouter -Build (ou utiliser -CheckOnly pour le diagnostic).'
@@ -120,6 +128,8 @@ try {
         $taskProfiles += 'auth'
         $env:SUPERVISION_PROFILE = 'auth'
     }
+    if ($Traffic) { $taskProfiles += 'traffic' }
+    if ($Mcp) { $taskProfiles += 'mcp' }
     $env:COMPOSE_PROFILES = $taskProfiles -join ','
     if ($GraphFile) {
         $taskGraph = (Resolve-Path -LiteralPath $GraphFile).Path
