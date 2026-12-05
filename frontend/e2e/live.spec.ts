@@ -153,4 +153,35 @@ test.describe('flux réel (backend + simulateur)', () => {
     await expect(page.getByRole('combobox', { name: 'Axe', exact: true })).toHaveValue(axis ?? '');
     await expect(page.getByLabel('Flux origine → destination')).toBeChecked();
   });
+
+  test('trafic routier : API /api/v1/traffic/* opérationnelles, rattachements DIR chargés et écran Sources', async ({ page, request }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => { errors.push(error.message); });
+
+    const coverageResp = await request.get('/api/v1/traffic/coverage');
+    expect(coverageResp.status()).toBe(200);
+    const coverage = await coverageResp.json() as {
+      nonConceded: { sitesTotal: number; sitesDisplayable: number };
+      conceded: { coveredSegments: number };
+    };
+    expect(coverage.nonConceded.sitesTotal).toBeGreaterThan(0);
+    expect(coverage.nonConceded.sitesDisplayable).toBeGreaterThan(0);
+    expect(coverage.conceded.coveredSegments).toBe(0);
+
+    for (const endpoint of ['/api/v1/traffic/sources', '/api/v1/traffic/measurements', '/api/v1/traffic/events']) {
+      const resp = await request.get(endpoint);
+      expect(resp.status()).toBe(200);
+      expect(Array.isArray(await resp.json())).toBe(true);
+    }
+
+    await page.goto('/');
+    await expect(page.getByRole('status')).toHaveText('Temps réel', { timeout: 20_000 });
+    await page.getByRole('button', { name: 'Sources' }).click();
+    const sourcesPanel = page.getByRole('region', { name: 'Sources et couverture trafic' });
+    await expect(sourcesPanel).toBeVisible();
+    await expect(sourcesPanel).toContainText('Réseau non concédé (DIR)');
+    await expect(sourcesPanel).toContainText('Réseau concédé (SCA)');
+    await expect(sourcesPanel).toContainText('Non accessible (identifiants absents)');
+    expect(errors).toEqual([]);
+  });
 });

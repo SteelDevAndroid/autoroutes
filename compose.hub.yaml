@@ -43,6 +43,16 @@ services:
     image: compagnonsdudev/autoroutes:simulator-${AUTOROUTES_TAG:-latest}
     build: !reset null
     pull_policy: always
+  collector:
+    extends:
+      file: compose.yaml
+      service: collector
+    # Évite les doublons extends + surcharge avec Compose 2.x.
+    security_opt: !override
+      - no-new-privileges:true
+    image: compagnonsdudev/autoroutes:collector-${AUTOROUTES_TAG:-latest}
+    build: !reset null
+    pull_policy: always
   mcp-anomalies:
     extends:
       file: compose.yaml

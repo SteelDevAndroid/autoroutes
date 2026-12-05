@@ -19,7 +19,7 @@ Convention : **F** fait (renvoi à l'inventaire), **H** hypothèse, **D** décis
 | D6 | Persistance | PostgreSQL existant, tables partitionnées via `PartitionManager` ; **ni PostGIS ni TimescaleDB** |
 | D7 | Diffusion | Canal SSE existant, nouveaux types de messages ; pas de second flux |
 | D8 | Activation des sources | Configuration du `collector` et redémarrage de ce seul service ; pas d'activation à chaud dans cette phase |
-| D9 | Traficolor | Reporté : seul Lyon est géolocalisable aujourd'hui |
+| D9 | Traficolor | Étendu ensuite via les sources optionnelles désactivées par défaut (`dir-traficolor`, Lyon avec réutilisation des sites/rattachements `dir-qtv`, et `dir-events-dirif` pour l'Île-de-France) |
 
 ## 2. Service `collector` (D1)
 

@@ -128,7 +128,7 @@ FRONTEND_PORT=8070 BACKEND_PORT=8071 \
 ```
 
 Le lanceur de démonstration de Kafka SQL Explorer le fait seul (`./demo-menu.sh`, ou `./demo.sh --autoroutes`). Avec
-`compose.yaml` seulement : `compose.hub.yaml` ne publie pas d'image du collecteur. Arrêter cette pile avant celle qui
+`compose.yaml` ou `compose.hub.yaml` (image `collector` publiée sur Docker Hub). Arrêter cette pile avant celle qui
 porte le réseau, sinon Docker refuse de le supprimer.
 
 ## Configuration (`.env`)
