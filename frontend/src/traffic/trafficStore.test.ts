@@ -66,4 +66,24 @@ describe('trafficStore', () => {
     store.applySourceHealth({ ...firstSource, status: 'ERROR', lastError: 'HTTP 500' });
     expect(useTrafficStore.getState().sources[0]?.status).toBe('ERROR');
   });
+
+  it('batches measurement deltas cleanly and keeps state identity on no-ops', () => {
+    const store = useTrafficStore.getState();
+    const initial = buildDemoMeasurements(Date.parse('2026-12-05T12:00:00Z'));
+    store.setMeasurements(initial);
+    const beforeRef = useTrafficStore.getState().measurements;
+
+    store.applyMeasurementDeltas([{
+      id: 'unknown',
+      sourceId: 'dir-qtv',
+      siteId: 'UNKNOWN-SITE',
+      observedAt: '2026-12-05T12:06:00Z',
+      periodSeconds: 360,
+      speedKmh: 90,
+      flowVehPerHour: 100,
+      trafficStatus: null,
+      nature: 'OBSERVED',
+    }]);
+    expect(useTrafficStore.getState().measurements).toBe(beforeRef);
+  });
 });

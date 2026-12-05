@@ -2,6 +2,7 @@ package fr.autoroutes.collector.dir;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -21,7 +22,7 @@ public class InitialKnownEventsLoader {
 
     private static final Logger LOG = LoggerFactory.getLogger(InitialKnownEventsLoader.class);
     private static final Duration METADATA_TIMEOUT = Duration.ofSeconds(3);
-    private static final Duration POLL_LIMIT = Duration.ofSeconds(10);
+    private static final Duration POLL_LIMIT = Duration.ofSeconds(30);
 
     private final KafkaProperties kafkaProperties;
     private final String eventsTopic;
@@ -80,10 +81,13 @@ public class InitialKnownEventsLoader {
                     break;
                 }
             }
+            if (!reachedEnd(consumer, endOffsets)) {
+                LOG.warn("Rechargement initial depuis {} incomplet après {} : état partiel possible", eventsTopic, POLL_LIMIT);
+            }
             LOG.info("{} situation(s) active(s) rechargée(s) depuis {} pour {}", known.size(), eventsTopic, sourcePrefix);
-            return Map.copyOf(known);
+            return Collections.unmodifiableMap(known);
         } catch (RuntimeException e) {
-            LOG.warn("Rechargement initial depuis {} impossible ({}), reprise sur état vide", eventsTopic, e.toString());
+            LOG.warn("Rechargement initial depuis {} impossible ({})", eventsTopic, e.toString());
             throw e;
         }
     }

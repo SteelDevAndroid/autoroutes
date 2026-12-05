@@ -33,7 +33,7 @@ class SimulatorRunner {
         LOG.info("Simulation de {} gares à {} évt/s vers « {} » (DONNÉES SIMULÉES)", pool.size(), properties.rate(), properties.topic());
     }
 
-    @Scheduled(fixedRate = 100)
+    @Scheduled(fixedDelay = 100)
     void emit() {
         carry += properties.rate() / BATCHES_PER_SECOND;
         var count = (int) carry;
@@ -44,13 +44,18 @@ class SimulatorRunner {
             if (!properties.provenance().isBlank()) {
                 message.headers().add("x-provenance", properties.provenance().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             }
-            kafka.send(message).whenComplete((res, err) -> {
-                if (err != null) {
-                    failed.incrementAndGet();
-                } else {
-                    sent.incrementAndGet();
-                }
-            });
+            try {
+                kafka.send(message).whenComplete((res, err) -> {
+                    if (err != null) {
+                        failed.incrementAndGet();
+                    } else {
+                        sent.incrementAndGet();
+                    }
+                });
+            } catch (org.apache.kafka.common.KafkaException e) {
+                failed.incrementAndGet();
+                break;
+            }
         }
         var now = clock.millis();
         if (now - lastReport >= 60_000) {

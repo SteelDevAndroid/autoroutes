@@ -39,6 +39,7 @@ const CLOSED = 2;
 export class StreamClient {
   private source: EventSourceLike | null = null;
   private attempts = 0;
+  private consecutiveResyncs = 0;
   private reconnectTimer: number | null = null;
   private watchdogTimer: number | null = null;
   private stopped = true;
@@ -78,12 +79,15 @@ export class StreamClient {
   }
 
   private connect(status: ConnectionStatus): void {
+    this.cancelTimers();
     this.source?.close();
     this.options.onStatus(status);
     const source = this.options.factory(this.options.url);
     this.source = source;
     source.onopen = () => {
-      this.attempts = 0;
+      if (source !== this.source || this.stopped) {
+        return;
+      }
       this.options.onStatus('open');
       this.armWatchdog();
     };
@@ -99,11 +103,12 @@ export class StreamClient {
     };
     for (const type of STREAM_EVENT_TYPES) {
       source.addEventListener(type, (event) => {
-        if (source === this.source) {
+        if (source === this.source && !this.stopped) {
           this.handle(event.data);
         }
       });
     }
+    this.armWatchdog();
   }
 
   private handle(data: string): void {
@@ -114,7 +119,16 @@ export class StreamClient {
     }
     const result = this.options.onMessage(message);
     if (result?.kind === 'resync') {
-      this.connect('reconnecting');
+      this.consecutiveResyncs++;
+      if (this.consecutiveResyncs === 1) {
+        this.connect('reconnecting');
+      } else {
+        this.source?.close();
+        this.scheduleReconnect();
+      }
+    } else {
+      this.attempts = 0;
+      this.consecutiveResyncs = 0;
     }
   }
 

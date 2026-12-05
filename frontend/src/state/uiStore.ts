@@ -165,9 +165,20 @@ export const useUiStore = create<UiState>()((set, get) => ({
   replayProvenance: 'UNKNOWN',
   setReplayProvenance: (replayProvenance) => { set({ replayProvenance }); },
   capabilities: null,
-  setCapabilities: (capabilities) => { set((s) => ({ capabilities,
-    ...(capabilities?.segments === 'DISABLED' ? { layers: { ...s.layers, segments: false } } : {}),
-  })); },
+  setCapabilities: (capabilities) => {
+    set((s) => {
+      const sameCapabilities = s.capabilities?.provenance === capabilities?.provenance
+        && s.capabilities?.segments === capabilities?.segments;
+      const disableSegments = capabilities?.segments === 'DISABLED' && s.layers.segments;
+      if (sameCapabilities && !disableSegments) {
+        return s;
+      }
+      return {
+        ...(!sameCapabilities ? { capabilities } : {}),
+        ...(disableSegments ? { layers: { ...s.layers, segments: false } } : {}),
+      };
+    });
+  },
   selectedIndex: null,
   layers: { stations: true, labels: true, od: false, segments: false, axes: true },
   kinds: new Set<StationKind>(['ECHANGEUR', 'PLEINE_VOIE']),

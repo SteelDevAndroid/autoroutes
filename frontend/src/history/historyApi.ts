@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../realtime/fetchTimeout';
 import { odQuery, toOdView } from '../od/odTypes';
 import type { Provenance } from '../capabilities';
 import type { OdFilters, OdResultDto, OdView } from '../od/odTypes';
@@ -32,7 +33,7 @@ export interface StationHistory {
 }
 
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(path, signal === undefined ? {} : { signal });
+  const response = await fetchWithTimeout(path, signal === undefined ? {} : { signal });
   if (!response.ok) {
     throw new Error(`Historique indisponible (${response.status})`);
   }

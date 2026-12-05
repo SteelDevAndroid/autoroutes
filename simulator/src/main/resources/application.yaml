@@ -15,6 +15,9 @@ spring:
       properties:
         enable.idempotence: true
         linger.ms: 20
+        max.block.ms: 2000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
 
 simulator:
   topic: toll-events

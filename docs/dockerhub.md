@@ -7,6 +7,7 @@ Ce dépôt Docker Hub contient sept familles d’images. Pour démarrer l’appl
 ## Fonctionnalités
 
 - Carte de France avec gares, recherche, sélection d’axe et mise en évidence des concessions autoroutières identifiées.
+- Mesures de trafic routier réel (vitesses, débits) et événements Bison Futé – DIR sur le réseau non concédé, avec fiche tronçon, écran Sources et couverture séparée concédé / non concédé.
 - Compteurs nationaux et mini-courbes sur la dernière heure, fiches de gares et classement d’activité.
 - Historique persistant, relecture temporelle, flux origine/destination et itinéraires estimés sur le graphe routier.
 - Déclaration et consultation d’anomalies par serveur MCP ; authentification OIDC facultative avec Keycloak.

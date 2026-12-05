@@ -73,7 +73,9 @@ export class StationLayerRenderer {
       }
     }
     for (const i of indices) {
-      this.map.setFeatureState({ source: SOURCE.stations, id: i }, { stale: true });
+      if (!this.stale.has(i)) {
+        this.map.setFeatureState({ source: SOURCE.stations, id: i }, { stale: true });
+      }
     }
     this.stale = new Set(indices);
   }

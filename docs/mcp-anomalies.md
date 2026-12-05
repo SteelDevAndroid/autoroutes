@@ -101,6 +101,8 @@ Chaque publication est journalisée pour l'audit : identifiant du rapport, gare,
 | `OIDC_JWK_SET_URI`, `OIDC_ISSUER` | (vide) | Clés et émetteur du royaume (obligatoires si sécurité active) |
 | `REFERENTIEL_ALIASES_FILE`, `REFERENTIEL_STATIONS_FILE` | `../referentiel/…` | Gares et alias reconnus |
 
+**Résilience et délais.** Le serveur active `server.shutdown: graceful` (`stop_grace_period: 20s` dans `compose.yaml`), borne le producteur Kafka (`max.block.ms=5000`, `request.timeout.ms=5000`, `delivery.timeout.ms=8000`, `linger.ms=0`) avec interception de `KafkaException` dans `AnomalyReporter`, et configure le décodeur JWT (`NimbusJwtDecoder`) avec `SimpleClientHttpRequestFactory` aux délais `backendTimeout` en connexion et en lecture.
+
 ## Limites
 
 - **Lecture limitée à la fiche d'une gare.** La chaîne Bearer du backend n'ouvre que `GET /api/v1/stations/{id}` : le flux O/D et la fraîcheur de diffusion (retard du consommateur, `/snapshot`, `/od`) ne sont pas exposés en MCP tant que cette chaîne n'est pas étendue, décision de sécurité à prendre séparément.
@@ -111,9 +113,9 @@ Chaque publication est journalisée pour l'audit : identifiant du rapport, gare,
 
 ## Vérifications
 
-- `mcp-anomalies`, `mvn verify` : **25 tests**. Le client MCP du SDK (HTTP streamable) liste et appelle les outils contre le serveur réel, avec un Kafka embarqué et un backend factice. Sont couverts :
+- `mcp-anomalies`, `mvn verify` : **29 tests**. Le client MCP du SDK (HTTP streamable) liste et appelle les outils contre le serveur réel, avec un Kafka embarqué et un backend factice. Sont couverts :
   - la lecture par source et la garde (version périmée refusée sans publication, `aucune` pour une première déclaration) ;
-  - le relais du jeton et les refus sans publication ;
+  - le relais du jeton, le timeout HTTP du décodeur JWK, la résilience Kafka (`KafkaException`) et les refus sans publication ;
   - les réponses 401, 403 et 200 selon le jeton, et la correspondance des rôles Keycloak.
 - Backend : sources indépendantes, point de reprise v4 (et relecture de la v3), chaîne de jetons porteurs (lecture d'une gare seulement). `SupervisionIT` (Kafka et PostgreSQL réels) : le rapport seul d'un agent atteint la gare avec sa source et zéro passage.
 - **E2E `e2e/agent.spec.ts`**, dans les jobs CI « E2E chaîne complète » et « E2E authentification ». Un client MCP lit, déclare avec garde, attend que le backend applique le rapport, voit l'incident dans la fiche de La Boisse avec « Agent <compte> », vérifie qu'une version périmée est refusée, puis lève l'incident. En profil `auth`, il obtient un jeton client credentials, ce qui exerce le relais vers la chaîne Bearer du backend, et l'interface est ouverte avec le compte `viewer`.

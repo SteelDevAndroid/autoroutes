@@ -16,7 +16,7 @@ flowchart TD
     I --> B
 ```
 
-Le **collecteur de trafic** (`collector/`, profil Compose `traffic`) lit les flux ouverts de trafic routier, les normalise et les publie dans Kafka, sous les topics préfixés `tra.` : mesures, événements, sites, santé des sources et rejets `.dlq`. Il ne touche ni aux topics ni au contrat des péages. Le backend ne lit jamais un fournisseur directement : le module `traffic` (étape 5 de la [phase 4](adr/0001-trafic-multi-sources.md)) consomme ces topics de façon idempotente dans PostgreSQL (`V6__traffic.sql`), expose `/api/v1/traffic/*` et relaie les deltas `traffic-*` sur le flux SSE.
+Le **collecteur de trafic** (`collector/`, profil Compose `traffic`) lit les flux ouverts de trafic routier (`dir-qtv` et `dir-events` actifs par défaut ; `dir-events-dirif` et `dir-traficolor` optionnels), les normalise et les publie dans Kafka, sous les topics préfixés `tra.` : mesures, événements, sites, santé des sources et rejets `.dlq`. Il ne touche ni aux topics ni au contrat des péages. Le backend ne lit jamais un fournisseur directement : le module `traffic` (étape 5 de la [phase 4](adr/0001-trafic-multi-sources.md)) consomme ces topics de façon idempotente dans PostgreSQL (`V6__traffic.sql`, complétée par les index de `V7__perf_indexes.sql`), expose `/api/v1/traffic/*` et relaie les deltas `traffic-*` sur le flux SSE.
 
 Le backend est un monolithe modulaire avec un écrivain unique pour l’agrégation. Le navigateur reçoit les agrégats par API et SSE, sans connexion directe à Kafka. Le serveur MCP des anomalies publie les déclarations via la chaîne applicative ; sa configuration est décrite dans [MCP](mcp-anomalies.md).
 
@@ -28,7 +28,7 @@ Le backend est un monolithe modulaire avec un écrivain unique pour l’agrégat
 | `history` | Persistance et requêtes des agrégats historiques |
 | `assignment` | Rattachement au graphe, chemins rapides et charges estimées |
 | `diffusion` | Connexions SSE, reprise et contre-pression par client |
-| `traffic` | Consommation Kafka `tra.*`, rattachement, fraîcheur, historique (`V6`), API `/api/v1/traffic/*` et deltas SSE |
+| `traffic` | Consommation Kafka `tra.*` (groupes distincts et gestion d’erreurs), rattachement, fraîcheur, historique (`V6`, index `V7`), API `/api/v1/traffic/*` et deltas SSE groupés |
 | `api`, `security` | REST, administration, session OIDC et contrôle d’accès |
 
 Les frontières de modules sont vérifiées par les tests Spring Modulith. Le [guide CI](ci.md) décrit les contrôles exécutés ; les [protections de performances](performance.md) détaillent les files bornées et les recherches concurrentes.
@@ -56,7 +56,7 @@ Installer au préalable les dépendances de `scripts/requirements.txt`. La CI r�
 
 Le parseur autorise les champs prévus du contrat, résout les gares et distingue rejets et quarantaine. Les contrats d’anomalies sont décrits dans [Anomalies par gare](anomalies-gares.md). Les points de reprise et les offsets Kafka permettent de reprendre l’agrégation sans recompter les événements déjà traités ; les écritures historiques sont coordonnées avec cette reprise.
 
-Le flux SSE diffuse l’état initial, les deltas et les messages de fraîcheur. L’époque et la séquence permettent au client de détecter un trou ; le tampon de reprise fournit les deltas encore disponibles, sinon une resynchronisation complète est nécessaire. Chaque client possède une file bornée ; la fermeture libère son travailleur. Les historiques persistants ne doivent pas être confondus avec ce tampon de diffusion.
+Le flux SSE diffuse l’état initial, les deltas et les messages de fraîcheur. L’époque et la séquence permettent au client de détecter un trou ; le tampon de reprise fournit les deltas encore disponibles (sous réserve de tenir dans la file client), sinon une resynchronisation complète est demandée. Les deltas de trafic mesuré sont regroupés par `TrafficSseBatcher` (`traffic-delta`). Chaque client possède une file bornée ; la fermeture libère son travailleur et `StreamBroadcaster` ferme les flux ouverts avant l’arrêt gracieux du serveur (`SmartLifecycle`). Les historiques persistants ne doivent pas être confondus avec ce tampon de diffusion.
 
 Le mode relecture utilise les séries enregistrées. Les mesures et leurs périodes sont expliquées dans le [guide utilisateur](guide-utilisateur.md), notamment la différence entre débit par minute, cumul journalier et suivi local des anomalies.
 

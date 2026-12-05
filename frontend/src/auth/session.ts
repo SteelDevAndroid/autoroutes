@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from '../realtime/fetchTimeout';
+
 /** Identité courante (`GET /api/v1/me`). Sans authentification configurée côté serveur : `authenticated` est faux et l'accès est libre. */
 export interface Me {
   readonly authenticated: boolean;
@@ -13,7 +15,9 @@ export type SessionResult =
   | { readonly kind: 'login' };
 
 export async function checkSession(fetchFn: typeof fetch = fetch, signal?: AbortSignal): Promise<SessionResult> {
-  const response = await fetchFn('/api/v1/me', signal === undefined ? {} : { signal });
+  const response = fetchFn === fetch
+    ? await fetchWithTimeout('/api/v1/me', signal === undefined ? {} : { signal })
+    : await fetchFn('/api/v1/me', signal === undefined ? {} : { signal });
   if (response.status === 401) {
     return { kind: 'login' };
   }

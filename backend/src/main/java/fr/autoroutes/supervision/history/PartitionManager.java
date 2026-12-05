@@ -71,6 +71,7 @@ public class PartitionManager {
     private final JdbcClient jdbc;
     private final List<Spec> specs;
     private final Set<String> known = ConcurrentHashMap.newKeySet();
+    private final Object ddlLock = new Object();
 
     PartitionManager(JdbcClient jdbc, SupervisionProperties properties) {
         this.jdbc = jdbc;
@@ -94,8 +95,13 @@ public class PartitionManager {
         if (known.contains(name)) {
             return;
         }
-        jdbc.sql("create table if not exists %s partition of %s for values from (%s) to (%s)"
-                .formatted(name, table, bound(spec, start), bound(spec, spec.granularity().end(start)))).update();
+        synchronized (ddlLock) {
+            if (known.contains(name)) {
+                return;
+            }
+            jdbc.sql("create table if not exists %s partition of %s for values from (%s) to (%s)"
+                    .formatted(name, table, bound(spec, start), bound(spec, spec.granularity().end(start)))).update();
+        }
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
@@ -130,16 +136,25 @@ public class PartitionManager {
                             select c.relname from pg_inherits i
                             join pg_class c on c.oid = i.inhrelid
                             join pg_class p on p.oid = i.inhparent
-                            where p.relname = :table""")
+                            where p.relname = :table
+                              and p.relnamespace = current_schema()::regnamespace
+                              and c.relname like :prefix""")
                     .param("table", spec.table())
+                    .param("prefix", spec.table() + "_p%")
                     .query(String.class)
                     .list();
             for (var partition : partitions) {
-                var start = spec.granularity().parse(partition.substring((spec.table() + "_p").length()));
-                if (!spec.granularity().end(start).isAfter(limit)) {
-                    jdbc.sql("drop table if exists " + partition).update();
-                    known.remove(partition);
-                    dropped.add(partition);
+                try {
+                    var start = spec.granularity().parse(partition.substring((spec.table() + "_p").length()));
+                    if (!spec.granularity().end(start).isAfter(limit)) {
+                        synchronized (ddlLock) {
+                            jdbc.sql("drop table if exists " + partition).update();
+                            known.remove(partition);
+                        }
+                        dropped.add(partition);
+                    }
+                } catch (RuntimeException e) {
+                    LOG.warn("Partition {} ignorée lors de la purge : {}", partition, e.getMessage());
                 }
             }
         }

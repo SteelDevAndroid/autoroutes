@@ -37,8 +37,10 @@ public class SourceRunner {
     private final MeterRegistry meters;
     private final Instant startedAt;
     private final Map<String, Counter> recordCounters = new ConcurrentHashMap<>();
+    private final Object runLock = new Object();
 
     private volatile Instant nextAttemptAt;
+    private volatile SourceHealth snapshot;
     private Instant lastAttemptAt;
     private Instant lastSuccessAt;
     private Instant lastDataAt;
@@ -67,6 +69,7 @@ public class SourceRunner {
         this.meters = meters;
         this.startedAt = clock.instant();
         this.nextAttemptAt = this.startedAt;
+        this.snapshot = buildHealth();
         registerMeters(connector.descriptor().id());
     }
 
@@ -105,46 +108,50 @@ public class SourceRunner {
     }
 
     /** Un passage complet : collecte, publication, santé. Ne lève jamais : une source en panne n'arrête pas les autres. */
-    public synchronized void runOnce() {
-        var started = clock.instant();
-        lastAttemptAt = started;
-        var outcome = "error";
-        try {
-            var result = connector.fetch(new FetchContext(clock));
-            if (!result.unchanged()) {
-                publisher.publish(connector.descriptor(), result);
-                lastRecordCount = result.recordCount();
-                recordCounts(result);
-                outcome = "data";
-            } else {
-                outcome = "unchanged";
+    public void runOnce() {
+        synchronized (runLock) {
+            var started = clock.instant();
+            lastAttemptAt = started;
+            snapshot = buildHealth();
+            var outcome = "error";
+            try {
+                var result = connector.fetch(new FetchContext(clock));
+                if (!result.unchanged()) {
+                    publisher.publish(connector.descriptor(), result);
+                    lastRecordCount = result.recordCount();
+                    recordCounts(result);
+                    outcome = "data";
+                } else {
+                    outcome = "unchanged";
+                }
+                result.acknowledge().run();
+                lastSuccessAt = clock.instant();
+                if (!result.unchanged()) {
+                    lastDataAt = lastSuccessAt;
+                }
+                var observed = result.latestObservedAt();
+                if (observed != null && (lastObservedAt == null || observed.isAfter(lastObservedAt))) {
+                    lastObservedAt = observed;
+                }
+                lastLatencyMs = Duration.between(started, lastSuccessAt).toMillis();
+                consecutiveFailures = 0;
+                status = isStale(result, lastSuccessAt) ? Status.STALE : Status.ACTIVE;
+                nextAttemptAt = started.plus(interval);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                recordFailure(e);
+            } catch (Exception e) {
+                recordFailure(e);
+            } finally {
+                snapshot = buildHealth();
+                var finished = clock.instant();
+                var duration = Duration.between(started, finished);
+                if (!duration.isNegative()) {
+                    meters.timer("traffic.collector.fetch.duration", "source", sourceId(), "outcome", outcome).record(duration);
+                }
             }
-            result.acknowledge().run();
-            lastSuccessAt = clock.instant();
-            if (!result.unchanged()) {
-                lastDataAt = lastSuccessAt;
-            }
-            var observed = result.latestObservedAt();
-            if (observed != null && (lastObservedAt == null || observed.isAfter(lastObservedAt))) {
-                lastObservedAt = observed;
-            }
-            lastLatencyMs = Duration.between(started, lastSuccessAt).toMillis();
-            consecutiveFailures = 0;
-            status = isStale(result, lastSuccessAt) ? Status.STALE : Status.ACTIVE;
-            nextAttemptAt = started.plus(interval);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            recordFailure(e);
-        } catch (Exception e) {
-            recordFailure(e);
-        } finally {
-            var finished = clock.instant();
-            var duration = Duration.between(started, finished);
-            if (!duration.isNegative()) {
-                meters.timer("traffic.collector.fetch.duration", "source", sourceId(), "outcome", outcome).record(duration);
-            }
+            publishHealth();
         }
-        publishHealth();
     }
 
     private boolean isStale(FetchResult result, Instant now) {
@@ -190,7 +197,11 @@ public class SourceRunner {
         }
     }
 
-    public synchronized SourceHealth health() {
+    public SourceHealth health() {
+        return snapshot;
+    }
+
+    private SourceHealth buildHealth() {
         return new SourceHealth(1, connector.descriptor(), status, lastAttemptAt, lastSuccessAt, lastDataAt,
                 lastObservedAt, lastErrorAt, lastError, consecutiveFailures, nextAttemptAt, lastRecordCount,
                 lastLatencyMs);

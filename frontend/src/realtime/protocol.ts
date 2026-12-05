@@ -76,7 +76,10 @@ export type FreshnessMessage = Envelope<'freshness', {
 export type HeartbeatMessage = Envelope<'heartbeat', Record<string, never>>;
 export type ResyncMessage = Envelope<'resync', { readonly reason: string }>;
 export type ReferentielChangedMessage = Envelope<'referentielChanged', { readonly version: string }>;
-export type TrafficDeltaMessage = Envelope<'traffic-delta', TrafficMeasurementDelta>;
+export type TrafficDeltaPayload =
+  | TrafficMeasurementDelta
+  | { readonly items: readonly TrafficMeasurementDelta[] };
+export type TrafficDeltaMessage = Envelope<'traffic-delta', TrafficDeltaPayload>;
 export type TrafficEventMessage = Envelope<'traffic-event', TrafficEventDelta>;
 export type TrafficSourceMessage = Envelope<'traffic-source', TrafficSource>;
 
@@ -139,6 +142,9 @@ export function parseStreamMessage(raw: string): StreamMessage | null {
         ...(station.anomaliesUpdatedAt === undefined ? {} : { anomaliesUpdatedAt: typeof station.anomaliesUpdatedAt === 'string' && Number.isFinite(Date.parse(station.anomaliesUpdatedAt)) ? station.anomaliesUpdatedAt : null }) };
     });
     return { ...value, payload: { ...value.payload, stations } } as unknown as StreamMessage;
+  }
+  if (value.type === 'traffic-delta' && 'items' in value.payload && !Array.isArray(value.payload.items)) {
+    return null;
   }
   return value as unknown as StreamMessage;
 }
