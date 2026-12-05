@@ -1,5 +1,6 @@
 /** Messages du flux SSE (protocole de la phase 2, section 8). Types en lecture seule : l'état n'est modifié que par les stores. */
 import type { Provenance } from '../capabilities';
+import type { TrafficEventDelta, TrafficMeasurementDelta, TrafficSource } from '../traffic/trafficTypes';
 import { parseAnomalies, parseAnomalySources } from './anomalies';
 import type { StationAnomaly } from './anomalies';
 
@@ -75,6 +76,9 @@ export type FreshnessMessage = Envelope<'freshness', {
 export type HeartbeatMessage = Envelope<'heartbeat', Record<string, never>>;
 export type ResyncMessage = Envelope<'resync', { readonly reason: string }>;
 export type ReferentielChangedMessage = Envelope<'referentielChanged', { readonly version: string }>;
+export type TrafficDeltaMessage = Envelope<'traffic-delta', TrafficMeasurementDelta>;
+export type TrafficEventMessage = Envelope<'traffic-event', TrafficEventDelta>;
+export type TrafficSourceMessage = Envelope<'traffic-source', TrafficSource>;
 
 export type StreamMessage =
   | SnapshotMessage
@@ -84,7 +88,10 @@ export type StreamMessage =
   | FreshnessMessage
   | HeartbeatMessage
   | ResyncMessage
-  | ReferentielChangedMessage;
+  | ReferentielChangedMessage
+  | TrafficDeltaMessage
+  | TrafficEventMessage
+  | TrafficSourceMessage;
 
 export const STREAM_EVENT_TYPES = [
   'snapshot',
@@ -95,6 +102,9 @@ export const STREAM_EVENT_TYPES = [
   'heartbeat',
   'resync',
   'referentielChanged',
+  'traffic-delta',
+  'traffic-event',
+  'traffic-source',
 ] as const satisfies readonly StreamMessage['type'][];
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;

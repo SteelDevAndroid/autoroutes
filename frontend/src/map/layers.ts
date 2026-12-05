@@ -4,7 +4,13 @@ import { theme as defaultTheme } from './theme';
 import type { MapAppearance, Theme } from './theme';
 import { FLOW_DASH_LENGTH, FLOW_REGIONAL_ZOOM, FLOW_MARK_WIDTH, FLOW_MOTION_BANDS, motionMinZoom } from '../animation/flowMotion';
 
-export const SOURCE = { stations: 'stations', od: 'od', motorways: 'motorways' } as const;
+export const SOURCE = {
+  stations: 'stations',
+  od: 'od',
+  motorways: 'motorways',
+  trafficMeasurements: 'traffic-measurements',
+  trafficEvents: 'traffic-events',
+} as const;
 export const MOTORWAYS_SOURCE_LAYER = 'motorways';
 export const LABEL_FONT = ['Noto Sans Regular'];
 
@@ -15,6 +21,8 @@ export function businessSources(motorwaysUrl: string | null): Record<string, Sou
     [SOURCE.stations]: { type: 'geojson', data: empty() },
     // lineMetrics : nécessaire au dégradé qui indique le sens origine → destination.
     [SOURCE.od]: { type: 'geojson', data: empty(), lineMetrics: true },
+    [SOURCE.trafficMeasurements]: { type: 'geojson', data: empty() },
+    [SOURCE.trafficEvents]: { type: 'geojson', data: empty() },
   };
   if (motorwaysUrl !== null) {
     sources[SOURCE.motorways] = {
@@ -53,6 +61,15 @@ export const segmentColor = (theme: Theme): unknown => [
   'interpolate', ['linear'], ['coalesce', ['feature-state', 'load'], 0],
   0, theme.segmentRamp[0], 0.25, theme.segmentRamp[1], 0.5, theme.segmentRamp[2],
   0.75, theme.segmentRamp[3], 1, theme.segmentRamp[4],
+];
+
+export const measuredTrafficColor = (theme: Theme, input: unknown): unknown => [
+  'match', input,
+  'free', theme.trafficFree,
+  'slow', theme.trafficSlow,
+  'congested', theme.trafficCongested,
+  'stale', theme.trafficStale,
+  theme.stationStale,
 ];
 
 export const flowGradient = (theme: Theme): unknown =>
@@ -150,6 +167,23 @@ export function motorwayLayers(theme: Theme = defaultTheme): LayerSpecification[
         'line-opacity': ['case', ['>', ['coalesce', ['feature-state', 'load'], 0], 0], 0.95, 0],
         // Tirets = estimation : la charge des tronçons n'est jamais présentée comme mesurée.
         'line-dasharray': [2, 1.2],
+      },
+    },
+    {
+      id: 'segments-measured',
+      type: 'line',
+      source: SOURCE.motorways,
+      'source-layer': MOTORWAYS_SOURCE_LAYER,
+      layout: { 'line-join': 'round', 'line-cap': 'round', visibility: 'none' },
+      paint: {
+        'line-color': measuredTrafficColor(theme, ['coalesce', ['feature-state', 'measuredBucket'], 'none']),
+        'line-width': width(1.55),
+        'line-opacity': [
+          'case',
+          ['==', ['coalesce', ['feature-state', 'measuredBucket'], 'none'], 'none'], 0,
+          ['==', ['feature-state', 'measuredBucket'], 'stale'], 0.45,
+          0.95,
+        ],
       },
     },
     {
@@ -288,6 +322,54 @@ export function businessLayers(theme: Theme = defaultTheme): LayerSpecification[
         'circle-stroke-color': theme.selection,
         'circle-stroke-width': 3,
         'circle-stroke-opacity': ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0],
+      },
+    },
+    {
+      id: 'traffic-measurements',
+      type: 'circle',
+      source: SOURCE.trafficMeasurements,
+      layout: { visibility: 'none' },
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 4, 8, 6.5, 13, 10],
+        'circle-color': measuredTrafficColor(theme, ['get', 'bucket']),
+        'circle-opacity': ['case', ['==', ['get', 'bucket'], 'stale'], 0.55, 0.95],
+        'circle-stroke-color': theme.stationStroke,
+        'circle-stroke-width': ['case', ['==', ['get', 'bucket'], 'stale'], 1, 2],
+      },
+    },
+    {
+      id: 'traffic-events-ring',
+      type: 'circle',
+      source: SOURCE.trafficEvents,
+      layout: { visibility: 'none' },
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 7, 8, 10, 13, 14],
+        'circle-color': 'rgba(0,0,0,0)',
+        'circle-stroke-color': [
+          'match', ['get', 'severity'],
+          'high', theme.trafficEventHigh,
+          'medium', theme.trafficEventMedium,
+          theme.trafficEventLow,
+        ],
+        'circle-stroke-width': 2,
+        'circle-stroke-opacity': 0.85,
+      },
+    },
+    {
+      id: 'traffic-events',
+      type: 'circle',
+      source: SOURCE.trafficEvents,
+      layout: { visibility: 'none' },
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 4, 8, 6, 13, 8.5],
+        'circle-color': [
+          'match', ['get', 'severity'],
+          'high', theme.trafficEventHigh,
+          'medium', theme.trafficEventMedium,
+          theme.trafficEventLow,
+        ],
+        'circle-stroke-color': theme.background,
+        'circle-stroke-width': 1.5,
       },
     },
     {
