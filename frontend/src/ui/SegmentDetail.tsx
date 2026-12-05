@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { config } from '../config';
 import { demoSegmentDetail, demoTrafficHistory } from '../demo/demoTraffic';
 import { fetchSegmentTraffic, fetchTrafficHistory } from '../traffic/trafficApi';
-import { formatFlow, formatSpeed, freshnessLabel } from '../traffic/trafficLabels';
+import { formatFlow, formatSpeed, freshnessLabel, trafficStatusLabel } from '../traffic/trafficLabels';
 import { useTrafficStore } from '../traffic/trafficStore';
 import type { SegmentTraffic, TrafficHistory } from '../traffic/trafficTypes';
 import { formatPercent, formatTime } from './format';
@@ -67,6 +67,9 @@ export function SegmentDetail() {
   const detail = config.demo ? fallback : (storedDetail ?? fallback);
   const effectiveHistory = config.demo ? demoTrafficHistory(detail.measurements[0], step) : history;
   const primary = detail.measurements[0];
+  const statusMeasurement = primary === undefined
+    ? undefined
+    : (primary.trafficStatus !== null ? primary : detail.measurements.find((m) => m.trafficStatus !== null));
   const source = primary === undefined ? undefined : sources.find((s) => s.id === primary.sourceId);
   const speeds = (effectiveHistory?.points ?? []).flatMap((p) => (p.speedKmh === null ? [] : [p.speedKmh]));
 
@@ -117,6 +120,11 @@ export function SegmentDetail() {
           </dl>
 
           <dl className="traffic-source-meta">
+            {statusMeasurement !== undefined && (
+              <>
+                <dt>État du trafic</dt><dd>{trafficStatusLabel(statusMeasurement.trafficStatus)}</dd>
+              </>
+            )}
             <dt>Source</dt><dd>{source?.provider ?? primary.sourceId}</dd>
             <dt>Licence</dt><dd>{source?.licence ?? 'Licence Ouverte 2.0'}</dd>
             <dt>Rattachement</dt><dd>{primary.matchMethod ?? 'Non rattaché'}</dd>

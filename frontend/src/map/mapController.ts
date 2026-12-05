@@ -918,9 +918,9 @@ export class MapController {
   setMeasuredTraffic(measurements: readonly TrafficMeasurement[]): void {
     this.whenStyleReady(() => {
       const features: Feature<Point>[] = [];
-      const nextSegments = new Map<string, string>();
+      const nextSegments = new Map<string, { bucket: string; rank: number }>();
       for (const m of measurements) {
-        const bucket = speedBucket(m.speedKmh, m.freshness);
+        const bucket = speedBucket(m.speedKmh, m.freshness, m.trafficStatus);
         if (m.latitude !== null && m.longitude !== null) {
           features.push({
             type: 'Feature',
@@ -936,7 +936,11 @@ export class MapController {
           });
         }
         if (m.displayable && m.segmentId !== null) {
-          nextSegments.set(m.segmentId, bucket);
+          const rank = segmentBucketRank(m, bucket);
+          const prev = nextSegments.get(m.segmentId);
+          if (prev === undefined || rank > prev.rank) {
+            nextSegments.set(m.segmentId, { bucket, rank });
+          }
         }
       }
       const geojson: FeatureCollection<Point> = { type: 'FeatureCollection', features };
@@ -951,7 +955,7 @@ export class MapController {
             this.map.removeFeatureState(target(previousId), 'measuredBucket');
           }
         }
-        for (const [id, measuredBucket] of nextSegments) {
+        for (const [id, { bucket: measuredBucket }] of nextSegments) {
           this.map.setFeatureState(target(id), { measuredBucket });
         }
         this.measuredSegmentStates = new Set(nextSegments.keys());
@@ -1180,4 +1184,10 @@ export class MapController {
       this.map.once('load', action);
     }
   }
+}
+
+function segmentBucketRank(measurement: TrafficMeasurement, bucket: string): number {
+  if (bucket === 'stale') return 0;
+  if (measurement.speedKmh !== null) return 3;
+  return bucket === 'unknown' ? 1 : 2;
 }
