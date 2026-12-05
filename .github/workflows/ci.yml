@@ -359,12 +359,14 @@ jobs:
           docker compose --profile full --profile traffic config -q
           # Surcharge « images publiées » : mêmes profils, images du dépôt Docker Hub.
           for profile in demo full tiles; do docker compose -f compose.yaml -f compose.hub.yaml --profile "$profile" config -q; done
+          docker compose -f compose.yaml -f compose.hub.yaml --profile full --profile traffic config -q
           # Le fichier Hub est aussi utilisable seul, avec toute son infrastructure.
           for profile in demo infra full monitoring auth tiles; do docker compose -f compose.hub.yaml --profile "$profile" config -q; done
-          docker compose -f compose.hub.yaml --profile full --profile monitoring --profile mcp config --format json | python3 -c '
+          docker compose -f compose.hub.yaml --profile full --profile traffic config -q
+          docker compose -f compose.hub.yaml --profile full --profile monitoring --profile mcp --profile traffic config --format json | python3 -c '
           import json, sys
           services = json.load(sys.stdin)["services"]
-          expected = {"frontend-live", "backend", "simulator", "kafka", "kafka-init", "postgres", "prometheus", "alertmanager", "grafana", "mcp-anomalies"}
+          expected = {"frontend-live", "backend", "simulator", "collector", "kafka", "kafka-init", "postgres", "prometheus", "alertmanager", "grafana", "mcp-anomalies"}
           assert expected <= services.keys(), expected - services.keys()
           assert all("build" not in service for service in services.values())
           assert services["backend"]["depends_on"]["postgres"]["condition"] == "service_healthy"
@@ -644,7 +646,7 @@ jobs:
           sys.exit(1 if bad else 0)'
 
   # Publication sur Docker Hub (dépôt unique compagnonsdudev/autoroutes, une famille de tags par image : backend-, simulator-,
-  # mcp-anomalies-, frontend-, frontend-demo-, cartographie-). Seulement après « CI réussie », jamais sur une pull request ni sur une autre branche que main.
+  # collector-, mcp-anomalies-, frontend-, frontend-demo-, cartographie-). Seulement après « CI réussie », jamais sur une pull request ni sur une autre branche que main.
   #   main      → <image>-edge et <image>-sha-<7 caractères>
   #   v1.2.3    → <image>-1.2.3, <image>-1.2 et <image>-latest
   # Secrets du dépôt à définir : DOCKERHUB_USERNAME et DOCKERHUB_TOKEN (jeton d'accès Docker Hub avec écriture sur le dépôt).
@@ -672,6 +674,11 @@ jobs:
           - image: simulator
             context: .
             file: simulator/Dockerfile
+            platforms: linux/amd64,linux/arm64
+            build-args: ""
+          - image: collector
+            context: .
+            file: collector/Dockerfile
             platforms: linux/amd64,linux/arm64
             build-args: ""
           - image: mcp-anomalies

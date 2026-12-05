@@ -9,6 +9,7 @@ Supervision des gares de péage sur une carte : flux Kafka, historique PostgreSQ
 | Situer le trafic | Carte de France, recherche des gares, exploration par axe et mise en évidence d’une concession |
 | Suivre les variations | Compteurs du bandeau avec mini-courbes sur la dernière heure, activité des gares et état de fraîcheur |
 | Comprendre un événement | Fiche de gare, entrées/sorties observées, anomalies et provenance des données |
+| Suivre le trafic routier | Mesures et événements Bison Futé – DIR (réseau non concédé), fiche tronçon, écran Sources et couverture séparée concédé / non concédé |
 | Revenir sur une période | Historique PostgreSQL, relecture et comparaison temporelle |
 | Exploiter le système | Serveur MCP des anomalies, authentification OIDC facultative, Prometheus et Grafana |
 
@@ -28,7 +29,7 @@ docker compose -f compose.hub.yaml --profile full --profile monitoring up -d --w
 
 Sous Linux/macOS, remplacer `Copy-Item .env.example .env` par `cp .env.example .env`.
 
-Le profil `full` inclut Kafka, l’initialisation des topics, PostgreSQL, le backend, le simulateur et le frontend. `monitoring` ajoute Prometheus, Alertmanager et Grafana. Ajouter `--profile mcp` pour le serveur MCP. Conserver `compose.yaml` et les configurations du dépôt : le fichier Hub réutilise leurs définitions sans construire d’images.
+Le profil `full` inclut Kafka, l’initialisation des topics, PostgreSQL, le backend, le simulateur et le frontend. `traffic` ajoute le collecteur de trafic réel Bison Futé – DIR (accès Internet requis). `monitoring` ajoute Prometheus, Alertmanager et Grafana. Ajouter `--profile mcp` pour le serveur MCP. Conserver `compose.yaml` et les configurations du dépôt : le fichier Hub réutilise leurs définitions sans construire d’images.
 
 - Application : http://localhost:8080
 - Grafana : http://localhost:3000 (`admin`, mot de passe `GRAFANA_PASSWORD` dans `.env`)

@@ -2,7 +2,7 @@
 
 Carte de supervision avec flux Kafka, historique PostgreSQL, API/SSE, simulation de trafic et tableaux de bord. Le simulateur fourni produit des **données simulées** ; leur provenance est affichée dans l’interface.
 
-Ce dépôt Docker Hub contient six familles d’images. Pour démarrer l’application complète avec Kafka et PostgreSQL, utiliser Docker Compose depuis le [dépôt GitHub](https://github.com/SteelDevAndroid/autoroutes).
+Ce dépôt Docker Hub contient sept familles d’images. Pour démarrer l’application complète avec Kafka et PostgreSQL, utiliser Docker Compose depuis le [dépôt GitHub](https://github.com/SteelDevAndroid/autoroutes).
 
 ## Fonctionnalités
 
@@ -67,6 +67,7 @@ Les ports sont liés à `127.0.0.1` par défaut. Les mots de passe fournis sont 
 | Profil | Services / usage |
 |---|---|
 | `full` | Application complète, Kafka et PostgreSQL |
+| `traffic` | Collecteur de trafic réel Bison Futé – DIR vers Kafka (`tra.*`), accès Internet requis ; avec `full` |
 | `monitoring` | Prometheus, Alertmanager et Grafana ; avec `full` |
 | `mcp` | Serveur MCP des anomalies, port 8090 ; avec `full` |
 | `auth` | Keycloak, http://localhost:8180 ; avec `full` et `SUPERVISION_PROFILE=auth` dans `.env` |
@@ -173,12 +174,13 @@ Les paramètres `VITE_*` sont intégrés au frontend à la construction : les mo
 |---|---|---|
 | Backend | `compagnonsdudev/autoroutes:backend-latest` | amd64, arm64 |
 | Simulateur | `compagnonsdudev/autoroutes:simulator-latest` | amd64, arm64 |
+| Collecteur de trafic | `compagnonsdudev/autoroutes:collector-latest` | amd64, arm64 |
 | Serveur MCP | `compagnonsdudev/autoroutes:mcp-anomalies-latest` | amd64, arm64 |
 | Frontend de production | `compagnonsdudev/autoroutes:frontend-latest` | amd64, arm64 |
 | Frontend de démonstration | `compagnonsdudev/autoroutes:frontend-demo-latest` | amd64, arm64 |
 | Outils cartographiques | `compagnonsdudev/autoroutes:cartographie-latest` | amd64 |
 
-`latest` suit les versions stables ; `edge` suit les publications de `main` après validation CI. Pour utiliser les dernières évolutions validées de `main`, définir `AUTOROUTES_TAG=edge` dans `.env`, puis exécuter `pull` et `up`. Pour figer la pile, utiliser dans `AUTOROUTES_TAG` une version effectivement publiée pour les six familles, vérifiée dans les tags du dépôt. Ne pas mélanger manuellement les versions du frontend et du backend. Les versions des images d’infrastructure sont définies dans `compose.yaml`.
+`latest` suit les versions stables ; `edge` suit les publications de `main` après validation CI. Pour utiliser les dernières évolutions validées de `main`, définir `AUTOROUTES_TAG=edge` dans `.env`, puis exécuter `pull` et `up`. Pour figer la pile, utiliser dans `AUTOROUTES_TAG` une version effectivement publiée pour les sept familles, vérifiée dans les tags du dépôt. Ne pas mélanger manuellement les versions du frontend et du backend. Les versions des images d’infrastructure sont définies dans `compose.yaml`.
 
 ## Mise à jour et diagnostic
 
