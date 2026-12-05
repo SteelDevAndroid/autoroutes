@@ -145,7 +145,10 @@ porte le réseau, sinon Docker refuse de le supprimer.
 | `TRAFFIC_TOPIC_PREFIX` | Préfixe des topics de trafic, sur le Kafka partagé avec Kafka SQL Explorer ; `kafka-init` crée les topics avec ce préfixe | `tra.` |
 | `TRAFFIC_DIR_QTV_ENABLED`, `TRAFFIC_DIR_EVENTS_ENABLED` | Sources de trafic QTV-DIR (vitesses, débits) et Événementiel DIR. `false` : aucune requête vers la source, annoncée `DISABLED` | `true` |
 | `TRAFFIC_DIR_EVENTS_DIRIF_ENABLED`, `TRAFFIC_DIR_TRAFICOLOR_ENABLED` | Sources DIR optionnelles (Événementiel DIR Île-de-France et Traficolor DIR). `false` : aucune requête vers la source, annoncée `DISABLED` | `false` |
+| `TRAFFIC_DIR_EVENTS_DIRIF_URL` | URL du répertoire Événementiel DIR Île-de-France lorsque `TRAFFIC_DIR_EVENTS_DIRIF_ENABLED=true` | `…/Evenementiel-DIR/grt/DIRIF/` |
 | `TRAFFIC_DIR_TRAFICOLOR_URL` | URL de l'agglomération Traficolor DIR lorsque `TRAFFIC_DIR_TRAFICOLOR_ENABLED=true` (ex. `…/TRAFICOLOR-DIR/Lyon/`) | `…/Lyon/` |
+| `TRAFFIC_MIN_CONFIDENCE` | Seuil minimal de confiance du rattachement station → tronçon dans le backend | `0.7` |
+| `DB_POOL_SIZE` | Taille maximale du pool HikariCP du backend | `20` |
 | `SIMULATOR_SILENT_STATIONS`, `SIMULATOR_SILENT_AFTER` | Scénario de panne : gares logiques (`GL-…`, séparées par des virgules) qui cessent d'émettre après le délai donné (`90s`), y compris comme entrée d'un trajet. Elles passent ensuite `STALE` dans `etat_gare`. Une gare inconnue du référentiel fait refuser le démarrage | vide, `0s` |
 | `VITE_BASEMAP_URL`, `VITE_MOTORWAYS_URL`, `VITE_GLYPHS_URL`, `VITE_SPRITE_URL` | Ressources cartographiques, **intégrées au frontend à la construction**. Vides = fond neutre sans libellés | tuiles locales (`/tiles/…`) |
 | `SUPERVISION_PROFILE` | `auth` : connexion OIDC obligatoire (profil Spring `auth`). Vide : sans authentification | vide |
@@ -228,6 +231,7 @@ Les images sont publiées par la CI dans **un seul dépôt**, `compagnonsdudev/a
 |---|---|---|
 | Backend | `backend-<version>` | amd64, arm64 |
 | Simulateur | `simulator-<version>` | amd64, arm64 |
+| Collecteur de trafic | `collector-<version>` | amd64, arm64 |
 | Serveur MCP des anomalies | `mcp-anomalies-<version>` | amd64, arm64 |
 | Interface de production (nginx, tuiles par défaut `/tiles/…`) | `frontend-<version>` | amd64, arm64 |
 | Interface de démonstration (flux simulé, sans backend) | `frontend-demo-<version>` | amd64, arm64 |
@@ -237,7 +241,7 @@ Les images sont publiées par la CI dans **un seul dépôt**, `compagnonsdudev/a
 Pour figer toute la pile applicative, utiliser une version publiée avec `AUTOROUTES_TAG`, plutôt que le tag SHA partagé.
 Exemple : `docker pull compagnonsdudev/autoroutes:backend-latest`.
 
-**Publier une version** : `git tag v1.2.3 && git push origin v1.2.3`. La CI complète s'exécute, puis, seulement si « CI réussie » est verte, le job « Publication Docker Hub » construit et pousse les six images. Jamais sur une pull request ni sur une autre branche que `main`.
+**Publier une version** : `git tag v1.2.3 && git push origin v1.2.3`. La CI complète s'exécute, puis, seulement si « CI réussie » est verte, le job « Publication Docker Hub » construit et pousse les sept images. Jamais sur une pull request ni sur une autre branche que `main`.
 
 **Mise en place (une fois)** : créer un jeton d'accès Docker Hub avec écriture sur `compagnonsdudev/autoroutes` (Docker Hub → Account settings → Personal access tokens), puis, dans GitHub → Settings → Secrets and variables → Actions, les secrets `DOCKERHUB_USERNAME` (le compte propriétaire du jeton) et `DOCKERHUB_TOKEN`. Sans eux, le job le signale par un avertissement et ne publie rien (la CI reste verte).
 
@@ -249,10 +253,11 @@ docker compose -f compose.hub.yaml --profile full --profile monitoring up -d --w
 ```
 
 `compose.hub.yaml` est une pile complète : frontend, backend, simulateur, Kafka,
-initialisation des topics et PostgreSQL avec le profil `full`. Le profil `monitoring`
-ajoute Prometheus, Alertmanager et Grafana ; `auth` ajoute Keycloak et `mcp` le
-serveur MCP (à combiner avec `full`). Les données restent dans les volumes nommés.
-Les dépendances attendent les sondes de santé et l’initialisation des topics.
+initialisation des topics et PostgreSQL avec le profil `full`. Le profil `traffic`
+ajoute le collecteur de trafic, `monitoring` ajoute Prometheus, Alertmanager et Grafana ;
+`auth` ajoute Keycloak et `mcp` le serveur MCP (à combiner avec `full`). Les données
+restent dans les volumes nommés. Les dépendances attendent les sondes de santé et
+l’initialisation des topics.
 
 Le fichier reprend les définitions de `compose.yaml` via `extends` : conserver le dépôt
 et ses configurations locales. Il peut aussi rester utilisé avec l’ancienne commande
@@ -282,11 +287,11 @@ ne met pas à jour les identifiants déjà persistés dans PostgreSQL ou Grafana
 
 ## Durcissement et ressources
 
-- Conteneurs applicatifs (`backend`, `simulator`, `frontend-live`, `frontend`) : système de fichiers racine en **lecture seule** (écritures dans `/tmp`), `no-new-privileges`, utilisateur non root pour le backend et le simulateur.
-- Limites de mémoire : backend 1 Go (JVM à 75 %), simulateur 384 Mo, frontend 128 Mo, Kafka 1,5 Go, PostgreSQL 1 Go, Prometheus et Grafana 512 Mo, Alertmanager 128 Mo. Utilisation mesurée avec 80 événements par seconde : backend ≈ 260 Mo, Kafka ≈ 500 Mo, simulateur ≈ 140 Mo, frontend ≈ 8 Mo.
+- Conteneurs applicatifs (`backend`, `simulator`, `collector`, `mcp-anomalies`, `frontend-live`, `frontend`) : système de fichiers racine en **lecture seule** (écritures dans `/tmp`), `no-new-privileges`, utilisateur non root pour le backend, le simulateur, le collecteur et le serveur MCP.
+- Limites de mémoire : backend 1 Go (JVM à 75 %), simulateur 384 Mo, collecteur 512 Mo, serveur MCP 384 Mo, frontend 128 Mo, Kafka 1,5 Go (tas JVM `-Xms512m -Xmx768m`, sonde de santé bornée à `-Xms32m -Xmx64m`), PostgreSQL 1 Go (`/dev/shm` à 256 Mo), Prometheus et Grafana 512 Mo, Alertmanager 128 Mo. Utilisation mesurée avec 80 événements par seconde : backend ≈ 260 Mo, Kafka ≈ 500 Mo, simulateur ≈ 140 Mo, frontend ≈ 8 Mo.
 - Journaux `json-file` en rotation (3 fichiers de 10 Mo).
-- Ordre de démarrage garanti par `depends_on` + health checks (Kafka, PostgreSQL, backend, Prometheus, Alertmanager, Grafana, frontend).
-- Arrêt propre du backend (45 s) : le point de reprise final est écrit avant la sortie.
+- Ordre de démarrage garanti par `depends_on` + health checks (Kafka, PostgreSQL, backend, Prometheus, Alertmanager, Grafana, frontend) ; topics compactés `tra.*` réglés avec `segment.ms=3600000` et `min.cleanable.dirty.ratio=0.1`.
+- Arrêt propre (`stop_grace_period`) : backend 45 s (fermeture des flux SSE puis écriture du point de reprise final), collecteur 40 s, Kafka et PostgreSQL 30 s, simulateur et serveur MCP 20 s.
 
 ## Provenance et disponibilité dans l'interface
 
@@ -305,11 +310,11 @@ La provenance des agrégats O/D SSE reste `UNKNOWN` ; elle n'est plus déclarée
 
 ## Supervision
 
-- **Prometheus** collecte `backend:8080/actuator/prometheus` toutes les 15 s (conservation 15 jours) et évalue `observability/prometheus/alerts.yml` : backend injoignable, données périmées, retard du watermark, rattrapage Kafka persistant, file de l'écrivain saturée, quarantaine > 1 %, entrée inconnue > 2 % des sorties, origine connue < 90 % ou écart de rapprochement O/D > 0,5 %, messages rejetés, point de reprise en échec ou ancien, tas JVM, clients SSE.
+- **Prometheus** collecte `backend:8080/actuator/prometheus` toutes les 15 s (et découvre `collector:8082` par DNS lorsque le profil `traffic` est actif, conservation 15 jours) et évalue les 17 règles d’alerte de `observability/prometheus/alerts.yml` : backend injoignable, données périmées, retard du watermark, rattrapage Kafka persistant, file de l'écrivain saturée, quarantaine > 1 %, entrée inconnue > 2 % des sorties, origine connue < 90 % ou écart de rapprochement O/D > 0,5 %, messages rejetés, point de reprise en échec ou ancien, tas JVM, clients SSE, santé des sources du collecteur.
 - **Alertmanager** reçoit les alertes de Prometheus (`alerting` dans `prometheus.yml`) : regroupement par alerte, répétition toutes les 4 h (1 h pour `critical`), et `BackendDown` inhibe les autres alertes. **Aucun récepteur externe n'est configuré** : renseigner e-mail, webhook ou chat dans `observability/alertmanager/alertmanager.yml` (récepteur `equipe`), les secrets par `url_file` / `password_file` ; `docker compose restart alertmanager`.
-- **Grafana** charge sa source de données et le tableau de bord `observability/grafana/dashboards/supervision.json` par provisioning (non modifiable depuis l'interface). Ce fichier est **généré** : modifier `observability/grafana/build_dashboard.py` puis `python3 observability/grafana/build_dashboard.py`.
+- **Grafana** charge sa source de données et ses deux tableaux de bord provisionnés (`observability/grafana/dashboards/supervision.json` et `collecteur-trafic.json`, non modifiables depuis l'interface). Ces fichiers sont **générés** : modifier `observability/grafana/build_dashboard.py` puis `python3 observability/grafana/build_dashboard.py`.
 - Métriques ajoutées pour l'exploitation : `toll_watermark_lag_seconds`, `toll_consumer_lag`, `toll_freshness_status` (0 LIVE, 1 RATTRAPAGE, 2 PÉRIMÉ), `toll_stations_stale`, `toll_checkpoint_age_seconds`, `toll_checkpoint_bytes`, `toll_events_rejected_total{reason}`, en plus de `toll_events_total{result}`, `toll_od_total{status}`, `toll_od_origin_known_ratio`, `toll_od_reconciliation_gap_ratio`, `toll_writer_queue`, `toll_dedup_entries`, `sse_clients`.
-- Vérification automatique : `scripts/verify_observability.py` contrôle les cibles, qu'Alertmanager est joint par Prometheus, les 14 règles et que chaque panneau reçoit des données (exécuté par la CI).
+- Vérification automatique : `scripts/verify_observability.py` contrôle les cibles, qu'Alertmanager est joint par Prometheus, les 17 règles et que chaque panneau reçoit des données (exécuté par la CI).
 
 ## Données et maintenance
 

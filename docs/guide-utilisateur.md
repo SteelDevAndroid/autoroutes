@@ -62,7 +62,7 @@ L’état de connexion et l’heure de dernière donnée expliquent la fraîcheu
 
 1. Dans « Couches et gares », cocher **Trafic mesuré (DIR)** pour afficher les vitesses et débits mesurés sur le réseau non concédé, et **Événements routiers (DIR)** pour afficher les accidents, bouchons, chantiers et fermetures.
 2. Cliquer sur un point de mesure, un événement ou un tronçon pour ouvrir sa fiche :
-   - la fiche de tronçon affiche la vitesse (`km/h`), le débit (`véh./h`), la fraîcheur (`Temps réel`, `Récent`, `Dégradé`, `Périmé`), la méthode et la confiance de rattachement ainsi que l’historique (`6 min` ou `1 h`). Une mesure absente reste « – » et n’est jamais remplacée par zéro ;
+   - la fiche de tronçon affiche la vitesse (`km/h`), le débit (`véh./h`), l’état du trafic (`Fluide`, `Dense`, `Bouchonné`, `Bloqué` lorsque `dir-traficolor` est actif), la fraîcheur (`Temps réel`, `Récent`, `Dégradé`, `Périmé`), la méthode et la confiance de rattachement ainsi que l’historique (`6 min` ou `1 h`). Une mesure absente reste « – » et n’est jamais remplacée par zéro ;
    - les tronçons sans capteur ouvert (en particulier le réseau concédé) restent neutres et affichent **Non couvert**.
 3. Le bouton **Sources** ouvre l’état des sources configurées (statut, dernière et prochaine collecte, Licence Ouverte 2.0) et compare séparément la couverture du **réseau non concédé (DIR)** et du **réseau concédé (SCA)**. En mode démonstration, ces jeux sont explicitement étiquetés « simulé ».
 
