@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -18,6 +19,7 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.client.RestTemplate;
 
 /**
  * {@code mcp-anomalies.security.enabled=true} : jeton porteur OIDC (Keycloak, client credentials de l'agent) et rôle
@@ -39,7 +41,7 @@ class SecurityConfig {
                         .requestMatchers("/actuator/health/**").permitAll()
                         .anyRequest().hasRole(security.requiredRole()))
                 .oauth2ResourceServer(server -> server.jwt(jwt -> jwt
-                        .decoder(jwtDecoder(security))
+                        .decoder(jwtDecoder(properties))
                         .jwtAuthenticationConverter(rolesConverter(security.rolesClaim()))))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Jeton porteur, sans cookie de session : pas de CSRF possible.
@@ -54,11 +56,17 @@ class SecurityConfig {
         return http.authorizeHttpRequests(requests -> requests.anyRequest().permitAll()).csrf(csrf -> csrf.disable()).build();
     }
 
-    private static JwtDecoder jwtDecoder(McpAnomaliesProperties.Security security) {
+    private static JwtDecoder jwtDecoder(McpAnomaliesProperties properties) {
+        var security = properties.security();
         if (security.jwkSetUri() == null || security.jwkSetUri().isBlank()) {
             throw new IllegalStateException("mcp-anomalies.security.jwk-set-uri est obligatoire quand la sécurité est active");
         }
-        var decoder = NimbusJwtDecoder.withJwkSetUri(security.jwkSetUri()).build();
+        var requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(properties.backendTimeout());
+        requestFactory.setReadTimeout(properties.backendTimeout());
+        var decoder = NimbusJwtDecoder.withJwkSetUri(security.jwkSetUri())
+                .restOperations(new RestTemplate(requestFactory))
+                .build();
         if (security.issuer() != null && !security.issuer().isBlank()) {
             decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(security.issuer()));
         }

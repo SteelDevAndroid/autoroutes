@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../realtime/fetchTimeout';
 import type {
   SegmentTraffic,
   TrafficCoverage,
@@ -9,7 +10,7 @@ import type {
 
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   const init: RequestInit = { credentials: 'include', ...(signal === undefined ? {} : { signal }) };
-  const response = await fetch(path, init);
+  const response = await fetchWithTimeout(path, init);
   if (!response.ok) {
     throw new Error(`Données trafic indisponibles (${response.status})`);
   }

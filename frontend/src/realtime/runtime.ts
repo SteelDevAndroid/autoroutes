@@ -1,6 +1,7 @@
 import type { StationStore } from '../state/stationStore';
 import { useUiStore } from '../state/uiStore';
 import { useTrafficStore } from '../traffic/trafficStore';
+import type { TrafficEventDelta, TrafficMeasurementDelta } from '../traffic/trafficTypes';
 import { StreamClient } from './streamClient';
 import type { EventSourceFactory } from './streamClient';
 import type { StreamMessage } from './protocol';
@@ -16,10 +17,40 @@ export interface RealtimeOptions {
   readonly onReferentielChanged: () => void;
 }
 
+const TRAFFIC_BATCH_MS = 100;
+
 /** Aiguillage des messages : métriques des gares vers StationStore (hors React), le reste vers l'état d'interface. */
 export function startRealtime(options: RealtimeOptions): () => void {
   const ui = useUiStore.getState();
   const sync = new SyncEngine(options.store);
+  const pendingMeasurements = new Map<string, TrafficMeasurementDelta>();
+  const pendingEvents: TrafficEventDelta[] = [];
+  let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const flushTraffic = () => {
+    flushTimer = null;
+    if (pendingMeasurements.size > 0) {
+      const batch = [...pendingMeasurements.values()];
+      pendingMeasurements.clear();
+      useTrafficStore.getState().applyMeasurementDeltas(batch);
+    }
+    if (pendingEvents.length > 0) {
+      const batch = pendingEvents.splice(0, pendingEvents.length);
+      useTrafficStore.getState().applyEventDeltas(batch);
+    }
+  };
+
+  const scheduleTrafficFlush = () => {
+    flushTimer ??= setTimeout(flushTraffic, TRAFFIC_BATCH_MS);
+  };
+
+  const enqueueMeasurement = (delta: TrafficMeasurementDelta) => {
+    const key = `${delta.sourceId}\0${delta.siteId}`;
+    const prev = pendingMeasurements.get(key);
+    if (prev === undefined || delta.observedAt >= prev.observedAt) {
+      pendingMeasurements.set(key, delta);
+    }
+  };
 
   const route = (message: StreamMessage): SyncResult | undefined => {
     switch (message.type) {
@@ -50,10 +81,18 @@ export function startRealtime(options: RealtimeOptions): () => void {
         ui.setSegments({ graphVersion: message.payload.graphVersion, algorithm: message.payload.algorithm, loads: message.payload.loads });
         return undefined;
       case 'traffic-delta':
-        useTrafficStore.getState().applyMeasurementDelta(message.payload);
+        if ('items' in message.payload) {
+          for (const item of message.payload.items) {
+            enqueueMeasurement(item);
+          }
+        } else {
+          enqueueMeasurement(message.payload);
+        }
+        scheduleTrafficFlush();
         return undefined;
       case 'traffic-event':
-        useTrafficStore.getState().applyEventDelta(message.payload);
+        pendingEvents.push(message.payload);
+        scheduleTrafficFlush();
         return undefined;
       case 'traffic-source':
         useTrafficStore.getState().applySourceHealth(message.payload);
@@ -70,5 +109,13 @@ export function startRealtime(options: RealtimeOptions): () => void {
     onStatus: (status) => { ui.setConnection(status); },
   });
   client.start();
-  return () => { client.stop(); };
+  return () => {
+    if (flushTimer !== null) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+    pendingMeasurements.clear();
+    pendingEvents.length = 0;
+    client.stop();
+  };
 }

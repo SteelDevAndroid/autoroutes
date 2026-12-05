@@ -117,43 +117,42 @@ class TrafficRepository {
                     .param("flowSum", m.flowVehPerHour() == null ? 0L : m.flowVehPerHour().longValue(), Types.BIGINT)
                     .param("flowCount", m.flowVehPerHour() == null ? 0 : 1, Types.INTEGER)
                     .update();
+            jdbc.sql("""
+                            insert into traffic_measurement_latest (
+                                source_id, measurement_site_id, id, source_record_id, observed_at, period_seconds,
+                                published_at, collected_at, received_at, speed_kmh, flow_veh_per_hour, traffic_status, raw_record_id
+                            ) values (
+                                :sourceId, :siteId, :id, :sourceRecordId, :observedAt, :periodSeconds,
+                                :publishedAt, :collectedAt, :receivedAt, :speedKmh, :flowVehPerHour, :trafficStatus, :rawRecordId
+                            )
+                            on conflict (source_id, measurement_site_id) do update set
+                                id = excluded.id,
+                                source_record_id = excluded.source_record_id,
+                                observed_at = excluded.observed_at,
+                                period_seconds = excluded.period_seconds,
+                                published_at = excluded.published_at,
+                                collected_at = excluded.collected_at,
+                                received_at = excluded.received_at,
+                                speed_kmh = excluded.speed_kmh,
+                                flow_veh_per_hour = excluded.flow_veh_per_hour,
+                                traffic_status = excluded.traffic_status,
+                                raw_record_id = excluded.raw_record_id
+                            where excluded.observed_at > traffic_measurement_latest.observed_at""")
+                    .param("sourceId", m.sourceId(), Types.VARCHAR)
+                    .param("siteId", m.measurementSiteId(), Types.VARCHAR)
+                    .param("id", m.id(), Types.VARCHAR)
+                    .param("sourceRecordId", m.sourceRecordId(), Types.VARCHAR)
+                    .param("observedAt", toOffset(m.observedAt()), Types.TIMESTAMP_WITH_TIMEZONE)
+                    .param("periodSeconds", m.periodSeconds(), Types.INTEGER)
+                    .param("publishedAt", toOffset(m.publishedAt()), Types.TIMESTAMP_WITH_TIMEZONE)
+                    .param("collectedAt", toOffset(m.collectedAt()), Types.TIMESTAMP_WITH_TIMEZONE)
+                    .param("receivedAt", toOffset(receivedAt), Types.TIMESTAMP_WITH_TIMEZONE)
+                    .param("speedKmh", m.speedKmh(), Types.DOUBLE)
+                    .param("flowVehPerHour", m.flowVehPerHour(), Types.INTEGER)
+                    .param("trafficStatus", m.trafficStatus(), Types.VARCHAR)
+                    .param("rawRecordId", m.rawRecordId(), Types.VARCHAR)
+                    .update();
         }
-
-        jdbc.sql("""
-                        insert into traffic_measurement_latest (
-                            source_id, measurement_site_id, id, source_record_id, observed_at, period_seconds,
-                            published_at, collected_at, received_at, speed_kmh, flow_veh_per_hour, traffic_status, raw_record_id
-                        ) values (
-                            :sourceId, :siteId, :id, :sourceRecordId, :observedAt, :periodSeconds,
-                            :publishedAt, :collectedAt, :receivedAt, :speedKmh, :flowVehPerHour, :trafficStatus, :rawRecordId
-                        )
-                        on conflict (source_id, measurement_site_id) do update set
-                            id = excluded.id,
-                            source_record_id = excluded.source_record_id,
-                            observed_at = excluded.observed_at,
-                            period_seconds = excluded.period_seconds,
-                            published_at = excluded.published_at,
-                            collected_at = excluded.collected_at,
-                            received_at = excluded.received_at,
-                            speed_kmh = excluded.speed_kmh,
-                            flow_veh_per_hour = excluded.flow_veh_per_hour,
-                            traffic_status = excluded.traffic_status,
-                            raw_record_id = excluded.raw_record_id
-                        where excluded.observed_at >= traffic_measurement_latest.observed_at""")
-                .param("sourceId", m.sourceId(), Types.VARCHAR)
-                .param("siteId", m.measurementSiteId(), Types.VARCHAR)
-                .param("id", m.id(), Types.VARCHAR)
-                .param("sourceRecordId", m.sourceRecordId(), Types.VARCHAR)
-                .param("observedAt", toOffset(m.observedAt()), Types.TIMESTAMP_WITH_TIMEZONE)
-                .param("periodSeconds", m.periodSeconds(), Types.INTEGER)
-                .param("publishedAt", toOffset(m.publishedAt()), Types.TIMESTAMP_WITH_TIMEZONE)
-                .param("collectedAt", toOffset(m.collectedAt()), Types.TIMESTAMP_WITH_TIMEZONE)
-                .param("receivedAt", toOffset(receivedAt), Types.TIMESTAMP_WITH_TIMEZONE)
-                .param("speedKmh", m.speedKmh(), Types.DOUBLE)
-                .param("flowVehPerHour", m.flowVehPerHour(), Types.INTEGER)
-                .param("trafficStatus", m.trafficStatus(), Types.VARCHAR)
-                .param("rawRecordId", m.rawRecordId(), Types.VARCHAR)
-                .update();
 
         return inserted > 0;
     }

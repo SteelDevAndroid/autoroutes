@@ -140,6 +140,38 @@ class SourceRunnerTest {
         assertThat(meters.get("traffic.collector.source.status").tag("source", "dir-qtv").gauge().value()).isEqualTo(0.0);
     }
 
+    @Test
+    void healthNeBloquePasPendantUnPassageLong() throws Exception {
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        TrafficSourceConnector slow = new TrafficSourceConnector() {
+            @Override
+            public SourceDescriptor descriptor() {
+                return DirSources.qtv(URI.create("http://127.0.0.1/"));
+            }
+
+            @Override
+            public FetchResult fetch(FetchContext context) throws Exception {
+                entered.countDown();
+                release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                return FetchResult.nothingNew(() -> { });
+            }
+        };
+        var runner = new SourceRunner(slow, publisher, Duration.ofMinutes(1), FAILURE, clock);
+        var worker = Thread.ofVirtual().start(runner::runOnce);
+        assertThat(entered.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        try {
+            var t0 = System.nanoTime();
+            var health = runner.health();
+            var elapsedMs = Duration.ofNanos(System.nanoTime() - t0).toMillis();
+            assertThat(health.status()).isEqualTo(Status.ACTIVE);
+            assertThat(elapsedMs).isLessThan(500L);
+        } finally {
+            release.countDown();
+            worker.join(2000);
+        }
+    }
+
     private static TrafficSourceConnector failing(int status) {
         return new TrafficSourceConnector() {
             @Override

@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
+import org.springframework.context.SmartLifecycle;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -31,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
  * (reprise par Last-Event-ID), soit le snapshot courant, puis tous les deltas suivants, sans trou ni doublon.
  */
 @Component
-public class StreamBroadcaster implements StreamPublisher, SegmentPublisher {
+public class StreamBroadcaster implements StreamPublisher, SegmentPublisher, SmartLifecycle {
 
     private final JsonMapper json;
     private final Clock clock;
@@ -43,9 +44,11 @@ public class StreamBroadcaster implements StreamPublisher, SegmentPublisher {
     private final List<ClientChannel> clients = new ArrayList<>();
     private final StreamFrame resyncFrame;
     private Snapshot snapshot;
+    private StreamFrame snapshotFrame;
     private StreamFrame lastOd;
     private StreamFrame lastFreshness;
     private StreamFrame lastSegments;
+    private volatile boolean active = true;
 
     StreamBroadcaster(JsonMapper json, Clock clock, StreamEpoch epoch, StationCatalog catalog,
                       SupervisionProperties properties, MeterRegistry meters) {
@@ -91,9 +94,11 @@ public class StreamBroadcaster implements StreamPublisher, SegmentPublisher {
 
     @Override
     public void publishSnapshot(Snapshot initial) {
+        var preSerialized = buildSnapshotFrame(initial);
         lock.lock();
         try {
             snapshot = initial;
+            snapshotFrame = preSerialized;
         } finally {
             lock.unlock();
         }
@@ -102,10 +107,12 @@ public class StreamBroadcaster implements StreamPublisher, SegmentPublisher {
     @Override
     public void publishDelta(Delta delta, Snapshot snapshotAfterDelta) {
         var frame = frame("delta", delta.seq(), delta.watermark(), Map.of("stations", delta.stations()));
+        var nextSnapshotFrame = buildSnapshotFrame(snapshotAfterDelta);
         lock.lock();
         try {
             replay.append(delta);
             snapshot = snapshotAfterDelta;
+            snapshotFrame = nextSnapshotFrame;
             broadcast(frame);
         } finally {
             lock.unlock();
@@ -174,12 +181,20 @@ public class StreamBroadcaster implements StreamPublisher, SegmentPublisher {
         }
     }
 
-    private List<StreamFrame> initialFrames(String lastEventId) {
+    private StreamFrame buildSnapshotFrame(Snapshot current) {
+        return frame("snapshot", current.seq(), current.watermark(),
+                Map.of("stations", current.stations(), "referentielVersion", referentielVersion));
+    }
+
+    List<StreamFrame> initialFrames(String lastEventId) {
         var frames = new ArrayList<StreamFrame>();
-        resume(lastEventId).ifPresentOrElse(
-                missed -> missed.forEach(d -> frames.add(frame("delta", d.seq(), d.watermark(), Map.of("stations", d.stations())))),
-                () -> frames.add(frame("snapshot", snapshot.seq(), snapshot.watermark(),
-                        Map.of("stations", snapshot.stations(), "referentielVersion", referentielVersion))));
+        var auxCount = (lastOd != null ? 1 : 0) + (lastSegments != null ? 1 : 0) + (lastFreshness != null ? 1 : 0);
+        var resumed = resume(lastEventId);
+        if (resumed.isPresent() && resumed.get().size() + auxCount <= config.clientQueueCapacity()) {
+            resumed.get().forEach(d -> frames.add(frame("delta", d.seq(), d.watermark(), Map.of("stations", d.stations()))));
+        } else {
+            frames.add(snapshotFrame != null ? snapshotFrame : buildSnapshotFrame(snapshot));
+        }
         if (lastOd != null) {
             frames.add(lastOd);
         }
@@ -210,8 +225,40 @@ public class StreamBroadcaster implements StreamPublisher, SegmentPublisher {
     private void broadcast(StreamFrame frame) {
         // Itération sur une copie : un client saturé se retire de la liste pendant la diffusion.
         for (var client : List.copyOf(clients)) {
-            client.offer(frame);
+            if (!client.offer(frame)) {
+                clients.remove(client);
+            }
         }
+    }
+
+    @Override
+    public void start() {
+        active = true;
+    }
+
+    @Override
+    public void stop() {
+        active = false;
+        List<ClientChannel> activeClients;
+        lock.lock();
+        try {
+            activeClients = List.copyOf(clients);
+            clients.clear();
+        } finally {
+            lock.unlock();
+        }
+        activeClients.forEach(ClientChannel::close);
+    }
+
+    @Override
+    public boolean isRunning() {
+        return active;
+    }
+
+    /** Ferme d'abord les SSE ouverts avant que l'arrêt gracieux Tomcat n'attende 30 s. */
+    @Override
+    public int getPhase() {
+        return Integer.MAX_VALUE;
     }
 
     private void remove(ClientChannel channel) {

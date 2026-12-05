@@ -122,6 +122,11 @@ public class CollectionScheduler implements SmartLifecycle {
                 return;
             }
         }
+        for (var thread : List.copyOf(activeThreads.values())) {
+            if (thread.isAlive()) {
+                thread.interrupt();
+            }
+        }
     }
 
     @Override

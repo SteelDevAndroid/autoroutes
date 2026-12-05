@@ -12,6 +12,10 @@ spring:
       acks: all
       properties:
         enable.idempotence: true
+        linger.ms: 0
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 8000
   ai:
     mcp:
       server:
@@ -24,6 +28,7 @@ spring:
 
 server:
   port: ${MCP_PORT:8090}
+  shutdown: graceful
 
 management:
   endpoints:

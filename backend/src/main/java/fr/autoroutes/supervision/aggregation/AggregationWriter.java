@@ -172,7 +172,9 @@ public class AggregationWriter implements TollEventSink, SmartLifecycle {
             if (thread != null) {
                 thread.join(Duration.ofSeconds(30));
                 if (thread.isAlive()) {
-                    // L'écrivain possède toujours l'état : ne jamais capturer des offsets ou compteurs concurrents.
+                    // L'écrivain possède toujours l'état : interrompre le fil sans capturer de checkpoint concurrent.
+                    thread.interrupt();
+                    thread.join(Duration.ofSeconds(2));
                     LOG.error("Écrivain encore occupé ; reprise depuis le dernier checkpoint durable au redémarrage");
                     return;
                 }
@@ -180,12 +182,20 @@ public class AggregationWriter implements TollEventSink, SmartLifecycle {
             // Barrière : les quarantaines déjà soumises sont écrites avant le point de reprise final qui les couvre.
             persistence.submit(() -> { }).get(30, TimeUnit.SECONDS);
             writeCheckpoint(captureCheckpoint());
-            persistence.shutdown();
-            persistence.awaitTermination(30, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (Exception e) {
             LOG.error("Point de reprise final non écrit", e);
+        } finally {
+            persistence.shutdown();
+            try {
+                if (!persistence.awaitTermination(15, TimeUnit.SECONDS)) {
+                    persistence.shutdownNow();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                persistence.shutdownNow();
+            }
         }
         LOG.info("Écrivain arrêté, point de reprise final écrit");
     }
@@ -209,10 +219,13 @@ public class AggregationWriter implements TollEventSink, SmartLifecycle {
                 var waitMs = Math.max(0, Duration.between(clock.instant(), nextTick).toMillis());
                 var first = queue.poll(waitMs, TimeUnit.MILLISECONDS);
                 if (first != null) {
-                    handle(first);
-                    queue.drainTo(batch, DRAIN_BATCH);
-                    batch.forEach(this::handle);
-                    batch.clear();
+                    try {
+                        safeHandle(first);
+                        queue.drainTo(batch, DRAIN_BATCH);
+                        batch.forEach(this::safeHandle);
+                    } finally {
+                        batch.clear();
+                    }
                 }
                 var now = clock.instant();
                 if (!now.isBefore(nextTick)) {
@@ -227,6 +240,14 @@ public class AggregationWriter implements TollEventSink, SmartLifecycle {
             }
         }
         tick(clock.instant());
+    }
+
+    private void safeHandle(IncomingEvent incoming) {
+        try {
+            handle(incoming);
+        } catch (RuntimeException e) {
+            LOG.error("Événement ignoré dans la boucle de l'écrivain", e);
+        }
     }
 
     private void handle(IncomingEvent incoming) {
@@ -309,7 +330,7 @@ public class AggregationWriter implements TollEventSink, SmartLifecycle {
         }
         var batch = List.copyOf(pendingQuarantine);
         persistence.execute(() -> {
-            while (true) {
+            while (running && !Thread.currentThread().isInterrupted()) {
                 try {
                     quarantine.saveAll(batch);
                     return;
@@ -320,7 +341,7 @@ public class AggregationWriter implements TollEventSink, SmartLifecycle {
                         Thread.sleep(Duration.ofSeconds(1));
                     } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
-                        throw new IllegalStateException("Lot de quarantaine non écrit", interrupted);
+                        return;
                     }
                 }
             }

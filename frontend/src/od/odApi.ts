@@ -1,8 +1,9 @@
+import { fetchWithTimeout } from '../realtime/fetchTimeout';
 import { odQuery, toOdView } from './odTypes';
 import type { OdCoverage, OdFilters, OdResultDto, OdView } from './odTypes';
 
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(path, signal === undefined ? {} : { signal });
+  const response = await fetchWithTimeout(path, signal === undefined ? {} : { signal });
   if (!response.ok) {
     throw new Error(`Flux O/D indisponibles (${response.status})`);
   }

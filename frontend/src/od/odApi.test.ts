@@ -14,7 +14,9 @@ describe('live OD road routes', () => {
     vi.stubGlobal('fetch', fetch);
     const abort = new AbortController();
     const view = await liveOd(DEFAULT_OD_FILTERS, abort.signal);
-    expect(fetch).toHaveBeenCalledWith('/api/v1/od?level=STATION&role=ANY&limit=500&includeRoutes=true', { signal: abort.signal });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0]?.[0]).toBe('/api/v1/od?level=STATION&role=ANY&limit=500&includeRoutes=true');
+    expect((fetch.mock.calls[0]?.[1] as RequestInit | undefined)?.signal).toBeInstanceOf(AbortSignal);
     expect(view.flows[0]?.route).toEqual(route);
     expect(view.totalVehicles).toBe(5);
   });
@@ -24,6 +26,8 @@ describe('live OD road routes', () => {
       masked: { flows: 0, vehicles: 0 }, totalVehicles: 0, truncated: false, coverage: null })));
     vi.stubGlobal('fetch', fetch);
     await liveOd({ ...DEFAULT_OD_FILTERS, level: 'DEPARTMENT' });
-    expect(fetch).toHaveBeenCalledWith('/api/v1/od?level=DEPARTMENT&role=ANY&limit=500', {});
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0]?.[0]).toBe('/api/v1/od?level=DEPARTMENT&role=ANY&limit=500');
+    expect((fetch.mock.calls[0]?.[1] as RequestInit | undefined)?.signal).toBeInstanceOf(AbortSignal);
   });
 });

@@ -103,4 +103,25 @@ describe('StreamClient', () => {
     expect(client.backoffDelay(0)).toBe(750);
     expect(client.backoffDelay(10)).toBe(15_250);
   });
+
+  it('backs off on repeated consecutive resyncs and times out stalled connecting sockets', () => {
+    const onMessage = vi.fn(() => ({ kind: 'resync' as const, reason: 'gap' as const }));
+    const { sources } = setup(onMessage);
+    // Socket bloqué en CONNECTING (onopen jamais appelé) -> le watchdog ferme et reconnecte.
+    vi.advanceTimersByTime(45_000);
+    expect(sources[0]?.closed).toBe(true);
+    vi.advanceTimersByTime(750);
+    expect(sources).toHaveLength(2);
+
+    // 1er resync immédiat, 2e resync consécutif différé avec backoff.
+    sources[1]?.open();
+    sources[1]?.send('delta', delta(1, []));
+    expect(sources).toHaveLength(3);
+    sources[2]?.open();
+    sources[2]?.send('delta', delta(2, []));
+    expect(sources[2]?.closed).toBe(true);
+    expect(sources).toHaveLength(3);
+    vi.advanceTimersByTime(1_500);
+    expect(sources).toHaveLength(4);
+  });
 });

@@ -8,12 +8,17 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Flow;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 
@@ -75,23 +80,83 @@ public class ConditionalFetcher {
                 request.header("If-Modified-Since", known.lastModified());
             }
         }
-        var response = client.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
-        try (var stream = response.body()) {
-            if (response.statusCode() == 304) {
-                return new Response(uri, true, null, known == null ? null : known.lastModified(),
-                        known == null ? null : known.etag());
+        var response = client.send(request.build(), info -> {
+            if (info.statusCode() != 200) {
+                return HttpResponse.BodySubscribers.replacing(new byte[0]);
             }
-            if (response.statusCode() != 200) {
-                throw new HttpStatusException(uri, response.statusCode());
-            }
-            var etag = response.headers().firstValue("ETag").orElse(null);
-            var lastModified = response.headers().firstValue("Last-Modified").orElse(null);
-            var gzip = response.headers().firstValue("Content-Encoding").filter("gzip"::equalsIgnoreCase).isPresent();
-            var rawBytes = readBounded(stream, maxResponseBytes);
-            var decodedBytes = gzip ? gunzipBounded(rawBytes, maxResponseBytes) : rawBytes;
-            var charset = detectCharset(response.headers().firstValue("Content-Type"), decodedBytes);
-            return new Response(uri, false, new String(decodedBytes, charset), lastModified, etag);
+            return boundedSubscriber(maxResponseBytes);
+        });
+        if (response.statusCode() == 304) {
+            return new Response(uri, true, null, known == null ? null : known.lastModified(),
+                    known == null ? null : known.etag());
         }
+        if (response.statusCode() != 200) {
+            throw new HttpStatusException(uri, response.statusCode());
+        }
+        var etag = response.headers().firstValue("ETag").orElse(null);
+        var lastModified = response.headers().firstValue("Last-Modified").orElse(null);
+        var gzip = response.headers().firstValue("Content-Encoding").filter("gzip"::equalsIgnoreCase).isPresent();
+        var rawBytes = response.body();
+        var decodedBytes = gzip ? gunzipBounded(rawBytes, maxResponseBytes) : rawBytes;
+        var charset = detectCharset(response.headers().firstValue("Content-Type"), decodedBytes);
+        return new Response(uri, false, new String(decodedBytes, charset), lastModified, etag);
+    }
+
+    /** Borne la lecture HTTP bout-en-bout afin que {@code HttpRequest.timeout(readTimeout)} couvre tout le corps. */
+    private static HttpResponse.BodySubscriber<byte[]> boundedSubscriber(long maxBytes) {
+        return new HttpResponse.BodySubscriber<>() {
+            private final CompletableFuture<byte[]> future = new CompletableFuture<>();
+            private final ByteArrayOutputStream out = new ByteArrayOutputStream();
+            private Flow.Subscription subscription;
+            private long total;
+            private boolean failed;
+
+            @Override
+            public void onSubscribe(Flow.Subscription subscription) {
+                this.subscription = subscription;
+                subscription.request(Long.MAX_VALUE);
+            }
+
+            @Override
+            public void onNext(List<ByteBuffer> items) {
+                if (failed) {
+                    return;
+                }
+                for (var buf : items) {
+                    int remaining = buf.remaining();
+                    total += remaining;
+                    if (total > maxBytes) {
+                        failed = true;
+                        subscription.cancel();
+                        future.completeExceptionally(new IOException("Réponse trop volumineuse (> " + maxBytes + " octets)"));
+                        return;
+                    }
+                    var chunk = new byte[remaining];
+                    buf.get(chunk);
+                    out.write(chunk, 0, remaining);
+                }
+            }
+
+            @Override
+            public void onError(Throwable throwable) {
+                if (!failed) {
+                    failed = true;
+                    future.completeExceptionally(throwable);
+                }
+            }
+
+            @Override
+            public void onComplete() {
+                if (!failed) {
+                    future.complete(out.toByteArray());
+                }
+            }
+
+            @Override
+            public CompletionStage<byte[]> getBody() {
+                return future;
+            }
+        };
     }
 
     /**

@@ -14,6 +14,18 @@ import { Sparkline } from './Sparkline';
 export function SegmentDetail() {
   const segmentId = useTrafficStore((s) => s.selectedSegmentId);
   const siteId = useTrafficStore((s) => s.selectedSiteId);
+
+  if (segmentId === null && siteId === null) {
+    return null;
+  }
+
+  return <SegmentDetailContent key={segmentId ?? siteId ?? ''} segmentId={segmentId} siteId={siteId} />;
+}
+
+function SegmentDetailContent({ segmentId, siteId }: {
+  readonly segmentId: string | null;
+  readonly siteId: string | null;
+}) {
   const storedDetail = useTrafficStore((s) => s.selectedSegment);
   const setSelectedSegment = useTrafficStore((s) => s.setSelectedSegment);
   const measurements = useTrafficStore((s) => s.measurements);
@@ -23,20 +35,18 @@ export function SegmentDetail() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
 
-  const open = segmentId !== null || siteId !== null;
+  useEffect(() => {
+    closeButton.current?.focus({ preventScroll: true });
+  }, [segmentId, siteId]);
 
   useEffect(() => {
-    if (open) closeButton.current?.focus({ preventScroll: true });
-  }, [open, segmentId, siteId]);
-
-  useEffect(() => {
-    if (!open || config.demo) {
+    if (config.demo) {
       return undefined;
     }
     const abort = new AbortController();
     const loadDetail = segmentId !== null
       ? fetchSegmentTraffic(segmentId, abort.signal)
-      : Promise.resolve<SegmentTraffic>(demoSegmentDetail(measurements, null, siteId));
+      : Promise.resolve<SegmentTraffic>(demoSegmentDetail(useTrafficStore.getState().measurements, null, siteId));
     loadDetail.then((detail) => {
       if (abort.signal.aborted) return undefined;
       setSelectedSegment(detail);
@@ -57,11 +67,7 @@ export function SegmentDetail() {
       }
     });
     return () => { abort.abort(); };
-  }, [open, segmentId, siteId, step, setSelectedSegment, measurements]);
-
-  if (!open) {
-    return null;
-  }
+  }, [segmentId, siteId, step, setSelectedSegment]);
 
   const fallback = demoSegmentDetail(measurements, segmentId, siteId);
   const detail = config.demo ? fallback : (storedDetail ?? fallback);

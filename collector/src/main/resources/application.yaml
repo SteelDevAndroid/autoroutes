@@ -16,6 +16,9 @@ spring:
         enable.idempotence: true
         linger.ms: 20
         compression.type: zstd
+        max.block.ms: 10000
+        request.timeout.ms: 15000
+        delivery.timeout.ms: 45000
 
 server:
   port: ${COLLECTOR_PORT:8082}

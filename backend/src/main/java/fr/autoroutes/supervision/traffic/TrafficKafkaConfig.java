@@ -6,10 +6,13 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.listener.ContainerProperties;
+import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.util.backoff.ExponentialBackOff;
 
 /**
  * Fabrique de conteneurs Kafka dédiée au module trafic : groupe distinct des péages, lecture depuis le début pour les
@@ -36,6 +39,12 @@ class TrafficKafkaConfig {
         var factory = new ConcurrentKafkaListenerContainerFactory<String, String>();
         factory.setConsumerFactory(new DefaultKafkaConsumerFactory<>(props));
         factory.setConcurrency(1);
+        var backoff = new ExponentialBackOff(500L, 2.0);
+        backoff.setMaxInterval(5_000L);
+        backoff.setMaxElapsedTime(15_000L);
+        var errorHandler = new DefaultErrorHandler(backoff);
+        errorHandler.addNotRetryableExceptions(DataIntegrityViolationException.class, IllegalArgumentException.class);
+        factory.setCommonErrorHandler(errorHandler);
         factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.BATCH);
         factory.getContainerProperties().setMissingTopicsFatal(false);
         return factory;

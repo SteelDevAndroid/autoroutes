@@ -1,5 +1,6 @@
 package fr.autoroutes.supervision.traffic;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -16,6 +17,9 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/traffic")
 class TrafficController {
+
+    private static final Duration MAX_SPAN_6M = Duration.ofDays(31);
+    private static final Duration MAX_SPAN_1H = Duration.ofDays(731);
 
     private final TrafficService service;
 
@@ -80,6 +84,10 @@ class TrafficController {
         var normalizedStep = step.strip().toUpperCase(Locale.ROOT);
         if (!"PT6M".equals(normalizedStep) && !"PT1H".equals(normalizedStep)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pas supporté : PT6M ou PT1H (reçu : " + step + ")");
+        }
+        var maxSpan = "PT1H".equals(normalizedStep) ? MAX_SPAN_1H : MAX_SPAN_6M;
+        if (Duration.between(from, to).compareTo(maxSpan) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Plage maximale dépassée pour " + normalizedStep);
         }
         return service.history(siteId, segmentId, sourceId, from, to, normalizedStep);
     }

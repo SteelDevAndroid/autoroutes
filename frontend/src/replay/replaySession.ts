@@ -42,6 +42,7 @@ export class ReplaySession {
   private lastMinute = Number.NaN;
   private lastOdMinute = Number.NEGATIVE_INFINITY;
   private readonly abort = new AbortController();
+  private odAbort: AbortController | null = null;
 
   constructor(
     private readonly store: StationStore,
@@ -120,6 +121,8 @@ export class ReplaySession {
   }
 
   dispose(): void {
+    this.odAbort?.abort();
+    this.odAbort = null;
     this.abort.abort();
     if (this.timer !== null) {
       window.clearInterval(this.timer);
@@ -169,9 +172,16 @@ export class ReplaySession {
 
   private loadOd(minute: number): void {
     this.lastOdMinute = minute;
+    this.odAbort?.abort();
+    const odAbort = new AbortController();
+    this.odAbort = odAbort;
+    const onSessionAbort = () => { odAbort.abort(); };
+    this.abort.signal.addEventListener('abort', onSessionAbort, { once: true });
     const to = new Date((minute + 1) * MINUTE);
-    this.api.odFlows(new Date(to.getTime() - 60 * MINUTE), to, this.callbacks.odFilters(), this.abort.signal)
-      .then((view) => { this.callbacks.onOd(view); }, () => { /* flux O/D facultatifs pendant la relecture */ });
+    this.api.odFlows(new Date(to.getTime() - 60 * MINUTE), to, this.callbacks.odFilters(), odAbort.signal)
+      .then((view) => {
+        if (!odAbort.signal.aborted) this.callbacks.onOd(view);
+      }, () => { /* flux O/D facultatifs pendant la relecture */ });
   }
 
   private midnightOf(time: number): number {

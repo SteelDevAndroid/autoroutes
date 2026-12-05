@@ -96,6 +96,10 @@ function Dashboard({ stations }: { readonly stations: StationCollection }) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let abort: AbortController | undefined;
     const refresh = async () => {
+      if (document.hidden) {
+        if (!disposed) timer = setTimeout(() => { void refresh(); }, 30_000);
+        return;
+      }
       abort = new AbortController();
       try {
         const [measurements, events, sources, coverage] = await Promise.all([
@@ -129,6 +133,10 @@ function Dashboard({ stations }: { readonly stations: StationCollection }) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let request: AbortController | undefined;
     const refresh = async () => {
+      if (document.hidden) {
+        if (!disposed) timer = setTimeout(() => { void refresh(); }, 10_000);
+        return;
+      }
       request = new AbortController();
       const timeout = setTimeout(() => { request?.abort(); }, 8_000);
       try {
@@ -233,10 +241,13 @@ function Dashboard({ stations }: { readonly stations: StationCollection }) {
     if (config.demo || connection === 'open') {
       return undefined;
     }
+    const abort = new AbortController();
     const timer = setTimeout(() => {
-      checkSession().then((result) => { if (result.kind === 'login') window.location.assign(LOGIN_URL); }, () => { /* serveur injoignable : la reconnexion continue */ });
+      checkSession(fetch, abort.signal).then((result) => {
+        if (!abort.signal.aborted && result.kind === 'login') window.location.assign(LOGIN_URL);
+      }, () => { /* serveur injoignable : la reconnexion continue */ });
     }, 15_000);
-    return () => { clearTimeout(timer); };
+    return () => { abort.abort(); clearTimeout(timer); };
   }, [connection]);
 
   const startLive = useCallback(() => {

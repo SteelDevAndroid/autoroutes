@@ -128,6 +128,7 @@ services:
     depends_on:
       kafka-init:
         condition: service_completed_successfully
+    stop_grace_period: 20s
     deploy:
       resources:
         limits: { memory: 384m }
@@ -157,9 +158,10 @@ services:
     depends_on:
       kafka-init:
         condition: service_completed_successfully
+    stop_grace_period: 40s
     deploy:
       resources:
-        limits: { memory: 384m }
+        limits: { memory: 512m }
 
   # Serveur MCP : un agent déclare les anomalies d'une gare (rapport ANOMALY_REPORT sur Kafka, sans passage de véhicule).
   # Sans MCP_SECURITY_ENABLED=true, aucun jeton n'est exigé : port local uniquement, poste de développement.
@@ -185,6 +187,7 @@ services:
     depends_on:
       kafka-init:
         condition: service_completed_successfully
+    stop_grace_period: 20s
     deploy:
       resources:
         limits: { memory: 384m }
@@ -234,9 +237,10 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       # ≥ 48 h : le démarrage à froid rejoue depuis minuit (phase 2, Q13).
       KAFKA_LOG_RETENTION_HOURS: 72
+      KAFKA_HEAP_OPTS: "-Xms512m -Xmx768m"
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null"]
-      interval: 10s
+      test: ["CMD-SHELL", "KAFKA_HEAP_OPTS='-Xms32m -Xmx64m' /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null"]
+      interval: 15s
       timeout: 10s
       retries: 12
     volumes:
@@ -256,14 +260,15 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
+        set -eu
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic toll-events --partitions 6 --replication-factor 1
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic toll-events.rejected --partitions 3 --replication-factor 1 --config retention.ms=604800000
         # Trafic routier (phase 4, ADR 0001) : préfixe partagé avec Kafka SQL Explorer, rejets en .dlq, rétention 7 j.
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-raw --partitions 3 --replication-factor 1 --config retention.ms=604800000
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-measurements --partitions 3 --replication-factor 1 --config retention.ms=604800000
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-events --partitions 3 --replication-factor 1 --config cleanup.policy=compact
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-sites --partitions 1 --replication-factor 1 --config cleanup.policy=compact
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-source-health --partitions 1 --replication-factor 1 --config cleanup.policy=compact
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-events --partitions 3 --replication-factor 1 --config cleanup.policy=compact --config segment.ms=3600000 --config min.cleanable.dirty.ratio=0.1
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-sites --partitions 1 --replication-factor 1 --config cleanup.policy=compact --config segment.ms=3600000 --config min.cleanable.dirty.ratio=0.1
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-source-health --partitions 1 --replication-factor 1 --config cleanup.policy=compact --config segment.ms=3600000 --config min.cleanable.dirty.ratio=0.1
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-measurements.dlq --partitions 1 --replication-factor 1 --config retention.ms=604800000
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${KAFKA_SHARED_BOOTSTRAP_SERVERS:-kafka:9092} --create --if-not-exists --topic ${TRAFFIC_TOPIC_PREFIX:-tra.}traffic-events.dlq --partitions 1 --replication-factor 1 --config retention.ms=604800000
     restart: "no"
@@ -286,6 +291,8 @@ services:
       retries: 20
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    shm_size: 256m
+    stop_grace_period: 30s
     deploy:
       resources:
         limits: { memory: 1g }

@@ -114,4 +114,31 @@ class ConditionalFetcherTest {
             custom.stop(0);
         }
     }
+
+    @Test
+    void unCorpsBloqueApresLesEnTetesEstInterrompuParLeReadTimeout() throws Exception {
+        var stall = new java.util.concurrent.CountDownLatch(1);
+        var custom = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        custom.createContext("/slow-body", ex -> {
+            ex.sendResponseHeaders(200, 1024);
+            ex.getResponseBody().write("partial".getBytes(StandardCharsets.UTF_8));
+            ex.getResponseBody().flush();
+            try {
+                stall.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            ex.close();
+        });
+        custom.start();
+        try {
+            var shortTimeout = new ConditionalFetcher(Duration.ofSeconds(1), Duration.ofMillis(250));
+            assertThatThrownBy(() -> shortTimeout.get(
+                    URI.create("http://127.0.0.1:" + custom.getAddress().getPort() + "/slow-body")))
+                    .isInstanceOf(IOException.class);
+        } finally {
+            stall.countDown();
+            custom.stop(0);
+        }
+    }
 }

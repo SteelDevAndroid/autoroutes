@@ -36,7 +36,9 @@ export interface TrafficState {
   readonly selectEvent: (eventId: string | null) => void;
   readonly clearSelection: () => void;
   readonly applyMeasurementDelta: (delta: TrafficMeasurementDelta) => void;
+  readonly applyMeasurementDeltas: (deltas: readonly TrafficMeasurementDelta[]) => void;
   readonly applyEventDelta: (delta: TrafficEventDelta) => void;
+  readonly applyEventDeltas: (deltas: readonly TrafficEventDelta[]) => void;
   readonly applySourceHealth: (source: TrafficSource) => void;
 }
 
@@ -85,50 +87,85 @@ export const useTrafficStore = create<TrafficState>()((set) => ({
     set({ selectedSegmentId: null, selectedSiteId: null, selectedSegment: null, selectedEventId: null });
   },
   applyMeasurementDelta: (delta) => {
+    useTrafficStore.getState().applyMeasurementDeltas([delta]);
+  },
+  applyMeasurementDeltas: (deltas) => {
+    if (deltas.length === 0) {
+      return;
+    }
     set((s) => {
-      const idx = s.measurements.findIndex((m) => m.sourceId === delta.sourceId && m.siteId === delta.siteId);
-      if (idx === -1) {
-        return {};
+      if (s.measurements.length === 0) {
+        return s;
       }
-      const prev = s.measurements[idx];
-      if (prev === undefined || delta.observedAt < prev.observedAt) {
-        return {};
+      const byKey = new Map<string, number>();
+      s.measurements.forEach((m, index) => {
+        byKey.set(`${m.sourceId}\0${m.siteId}`, index);
+      });
+      let next: TrafficMeasurement[] | null = null;
+      for (const delta of deltas) {
+        const idx = byKey.get(`${delta.sourceId}\0${delta.siteId}`);
+        if (idx === undefined) {
+          continue;
+        }
+        const current = (next ?? s.measurements)[idx];
+        if (current === undefined || delta.observedAt < current.observedAt) {
+          continue;
+        }
+        next ??= [...s.measurements];
+        next[idx] = {
+          ...current,
+          id: delta.id,
+          observedAt: delta.observedAt,
+          periodSeconds: delta.periodSeconds,
+          speedKmh: delta.speedKmh,
+          flowVehPerHour: delta.flowVehPerHour,
+          trafficStatus: delta.trafficStatus,
+          nature: delta.nature,
+          freshness: 'REALTIME',
+        };
       }
-      const next = [...s.measurements];
-      next[idx] = {
-        ...prev,
-        id: delta.id,
-        observedAt: delta.observedAt,
-        periodSeconds: delta.periodSeconds,
-        speedKmh: delta.speedKmh,
-        flowVehPerHour: delta.flowVehPerHour,
-        trafficStatus: delta.trafficStatus,
-        nature: delta.nature,
-        freshness: 'REALTIME',
-      };
-      return { measurements: next };
+      return next === null ? s : { measurements: next };
     });
   },
   applyEventDelta: (delta) => {
+    useTrafficStore.getState().applyEventDeltas([delta]);
+  },
+  applyEventDeltas: (deltas) => {
+    if (deltas.length === 0) {
+      return;
+    }
     set((s) => {
-      if (delta.removed === true || delta.event === undefined) {
-        return {
-          events: s.events.filter((e) => e.id !== delta.id),
-          ...(s.selectedEventId === delta.id ? { selectedEventId: null } : {}),
-        };
+      const byId = new Map<string, TrafficEvent>();
+      for (const e of s.events) {
+        byId.set(e.id, e);
       }
-      const incoming = delta.event;
-      const idx = s.events.findIndex((e) => e.id === incoming.id);
-      if (idx === -1) {
-        return { events: [incoming, ...s.events] };
+      let changed = false;
+      let clearSelection = false;
+      for (const delta of deltas) {
+        if (delta.removed === true || delta.event === undefined) {
+          if (byId.delete(delta.id)) {
+            changed = true;
+          }
+          if (s.selectedEventId === delta.id) {
+            clearSelection = true;
+          }
+          continue;
+        }
+        const incoming = delta.event;
+        const existing = byId.get(incoming.id);
+        if (existing !== undefined && incoming.version < existing.version) {
+          continue;
+        }
+        byId.set(incoming.id, incoming);
+        changed = true;
       }
-      const existing = s.events[idx];
-      if (existing !== undefined && incoming.version < existing.version) {
-        return {};
+      if (!changed && !clearSelection) {
+        return s;
       }
-      const next = [...s.events];
-      next[idx] = incoming;
-      return { events: next };
+      return {
+        ...(changed ? { events: [...byId.values()] } : {}),
+        ...(clearSelection ? { selectedEventId: null } : {}),
+      };
     });
   },
   applySourceHealth: (source) => {

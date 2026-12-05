@@ -44,5 +44,14 @@ describe('parseStreamMessage', () => {
       payload: { id: 'dir-events:SIT-1', sourceId: 'dir-events', removed: true },
     };
     expect(parseStreamMessage(JSON.stringify(eventMsg))).toEqual(eventMsg);
+
+    const batchMsg = {
+      type: 'traffic-delta',
+      epoch: 'e1',
+      sentAt: '2026-12-05T12:00:00Z',
+      payload: { items: [deltaMsg.payload] },
+    };
+    expect(parseStreamMessage(JSON.stringify(batchMsg))).toEqual(batchMsg);
+    expect(parseStreamMessage(JSON.stringify({ ...batchMsg, payload: { items: 'bad' } }))).toBeNull();
   });
 });

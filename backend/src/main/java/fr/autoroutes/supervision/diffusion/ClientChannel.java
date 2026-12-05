@@ -66,24 +66,29 @@ final class ClientChannel {
                 }
                 emitter.send(event);
                 if (frame == resyncFrame) {
-                    emitter.complete();
                     close();
                 }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            close();
-        } catch (IOException | IllegalStateException e) {
+        } catch (IOException | IllegalStateException ignored) {
+            // Connexion fermée côté client ou servlet.
+        } finally {
             close();
         }
     }
 
-    private void close() {
+    void close() {
         synchronized (this) {
             if (closed) return;
             closed = true;
         }
         worker.interrupt();
+        try {
+            emitter.complete();
+        } catch (RuntimeException ignored) {
+            // Déjà complété ou expiré.
+        }
         onClose.accept(this);
     }
 }

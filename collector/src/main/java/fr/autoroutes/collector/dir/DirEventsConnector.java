@@ -77,7 +77,7 @@ public class DirEventsConnector implements TrafficSourceConnector {
     @Override
     public FetchResult fetch(FetchContext context) throws Exception {
         var now = context.clock().instant();
-        var index = Long.parseLong(fetcher.get(baseUrl.resolve("index.txt")).body().strip());
+        var index = parseIndex(fetcher.get(baseUrl.resolve("index.txt")).body().strip());
         var indexRegressed = lastIndex != null && index < lastIndex;
         var gapTooLarge = lastIndex != null && (index - lastIndex > maxFilesPerPass || indexRegressed);
         var isBackfill = lastIndex == null || gapTooLarge;
@@ -123,7 +123,9 @@ public class DirEventsConnector implements TrafficSourceConnector {
             try {
                 var response = fetcher.get(baseUrl.resolve(n + ".xml"));
                 if (!SituationParser.isValidPublication(response.body())) {
-                    throw new IOException("Fichier " + n + ".xml invalide (SituationPublication absente)");
+                    rejections.add(Rejection.event(descriptor.id(), n + ".xml",
+                            "INVALID_UNITARY_PUBLICATION", "SituationPublication"));
+                    continue;
                 }
                 read(response, raw, rejections, latest, removedSet, nextKnown, snapshotIds, closedVersions,
                         false, isBackfill, effectiveGeneratedAt);
@@ -151,6 +153,18 @@ public class DirEventsConnector implements TrafficSourceConnector {
             return FetchResult.nothingNew(acknowledge);
         }
         return new FetchResult(false, raw, List.of(), events, removed, List.of(), rejections, acknowledge);
+    }
+
+    private static long parseIndex(String text) throws IOException {
+        try {
+            long index = Long.parseLong(text);
+            if (index < 0 || index >= Long.MAX_VALUE) {
+                throw new IOException("index.txt hors bornes : " + index);
+            }
+            return index;
+        } catch (NumberFormatException e) {
+            throw new IOException("index.txt illisible : " + text, e);
+        }
     }
 
     private Instant fallbackGeneratedAt(Map<String, TrafficEvent> latest, Instant now) {

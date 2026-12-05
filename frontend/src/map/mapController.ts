@@ -105,6 +105,7 @@ export class MapController {
   private odFeatureKeys: readonly FlowKey[] = [];
   private odCoordinates: ReadonlyMap<string, readonly [number, number]> = new Map();
   private pendingHover: HoveredStation | null | undefined;
+  private hoverHandle: number | null = null;
   private readonly axisGroups;
   private readonly axisPositions: readonly (readonly [number, number])[];
   private readonly axisLabels = new Map<string, AxisLabel>();
@@ -133,7 +134,10 @@ export class MapController {
   private stationsVisible = true;
   private measuredTrafficVisible = false;
   private trafficEventsVisible = false;
-  private measuredSegmentStates = new Set<string>();
+  private measuredSegmentStates = new Map<string, string>();
+  private latestMeasuredTraffic: readonly TrafficMeasurement[] = [];
+  private latestTrafficEvents: readonly TrafficEvent[] = [];
+  private selectedIndex: number | null = null;
   private readonly flowPresence = new Presence(FLOW_FADE_MS);
   private flowFeatures: ReadonlyMap<string, Feature<LineString, OdProperties>> = new Map();
   private flowIds: ReadonlyMap<string, number> = new Map();
@@ -211,7 +215,13 @@ export class MapController {
       this.layoutAxisLabels();
       this.updateTerrain();
       this.syncMeasuredLayersVisibility();
+      if (this.measuredTrafficVisible && this.latestMeasuredTraffic.length > 0) {
+        this.flushMeasuredTraffic();
+      }
       this.syncTrafficEventsVisibility();
+      if (this.trafficEventsVisible && this.latestTrafficEvents.length > 0) {
+        this.flushTrafficEvents();
+      }
     });
     this.map.on('moveend', () => {
       if (this.viewportPending) this.scheduleViewport();
@@ -585,7 +595,8 @@ export class MapController {
     const scheduled = this.pendingHover !== undefined;
     this.pendingHover = hover;
     if (!scheduled) {
-      requestAnimationFrame(() => {
+      this.hoverHandle = requestAnimationFrame(() => {
+        this.hoverHandle = null;
         const value = this.pendingHover;
         this.pendingHover = undefined;
         if (value !== undefined) {
@@ -910,88 +921,112 @@ export class MapController {
   setMeasuredTrafficVisible(visible: boolean): void {
     this.measuredTrafficVisible = visible;
     this.container.dataset.measuredTraffic = visible ? 'on' : 'off';
-    this.whenStyleReady(() => {
-      this.syncMeasuredLayersVisibility();
-    });
+    if (!this.ready) {
+      return;
+    }
+    this.syncMeasuredLayersVisibility();
+    if (visible) {
+      this.flushMeasuredTraffic();
+    }
   }
 
   setMeasuredTraffic(measurements: readonly TrafficMeasurement[]): void {
-    this.whenStyleReady(() => {
-      const features: Feature<Point>[] = [];
-      const nextSegments = new Map<string, { bucket: string; rank: number }>();
-      for (const m of measurements) {
-        const bucket = speedBucket(m.speedKmh, m.freshness, m.trafficStatus);
-        if (m.latitude !== null && m.longitude !== null) {
-          features.push({
-            type: 'Feature',
-            geometry: { type: 'Point', coordinates: [m.longitude, m.latitude] },
-            properties: {
-              id: m.id,
-              siteId: m.siteId,
-              segmentId: m.segmentId ?? '',
-              bucket,
-              freshness: m.freshness,
-              roadRef: m.roadRef ?? '',
-            },
-          });
-        }
-        if (m.displayable && m.segmentId !== null) {
-          const rank = segmentBucketRank(m, bucket);
-          const prev = nextSegments.get(m.segmentId);
-          if (prev === undefined || rank > prev.rank) {
-            nextSegments.set(m.segmentId, { bucket, rank });
-          }
+    this.latestMeasuredTraffic = measurements;
+    if (!this.ready || !this.measuredTrafficVisible) {
+      return;
+    }
+    this.flushMeasuredTraffic();
+  }
+
+  private flushMeasuredTraffic(): void {
+    const features: Feature<Point>[] = [];
+    const nextSegments = new Map<string, { bucket: string; rank: number }>();
+    for (const m of this.latestMeasuredTraffic) {
+      const bucket = speedBucket(m.speedKmh, m.freshness, m.trafficStatus);
+      if (m.latitude !== null && m.longitude !== null) {
+        features.push({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [m.longitude, m.latitude] },
+          properties: {
+            id: m.id,
+            siteId: m.siteId,
+            segmentId: m.segmentId ?? '',
+            bucket,
+            freshness: m.freshness,
+            roadRef: m.roadRef ?? '',
+          },
+        });
+      }
+      if (m.displayable && m.segmentId !== null) {
+        const rank = segmentBucketRank(m, bucket);
+        const prev = nextSegments.get(m.segmentId);
+        if (prev === undefined || rank > prev.rank) {
+          nextSegments.set(m.segmentId, { bucket, rank });
         }
       }
-      const geojson: FeatureCollection<Point> = { type: 'FeatureCollection', features };
-      const source = this.map.getSource<GeoJSONSource>(SOURCE.trafficMeasurements);
-      if (source !== undefined) {
-        source.setData(geojson).catch(reportError);
-      }
-      if (this.options.style.motorwaysUrl !== null && this.map.getSource(SOURCE.motorways) !== undefined) {
-        const target = (id: string) => ({ source: SOURCE.motorways, sourceLayer: MOTORWAYS_SOURCE_LAYER, id });
-        for (const previousId of this.measuredSegmentStates) {
-          if (!nextSegments.has(previousId)) {
-            this.map.removeFeatureState(target(previousId), 'measuredBucket');
-          }
+    }
+    const geojson: FeatureCollection<Point> = { type: 'FeatureCollection', features };
+    const source = this.map.getSource<GeoJSONSource>(SOURCE.trafficMeasurements);
+    if (source !== undefined) {
+      source.setData(geojson).catch(reportError);
+    }
+    if (this.options.style.motorwaysUrl !== null && this.map.getSource(SOURCE.motorways) !== undefined) {
+      const target = (id: string) => ({ source: SOURCE.motorways, sourceLayer: MOTORWAYS_SOURCE_LAYER, id });
+      for (const previousId of this.measuredSegmentStates.keys()) {
+        if (!nextSegments.has(previousId)) {
+          this.map.removeFeatureState(target(previousId), 'measuredBucket');
         }
-        for (const [id, { bucket: measuredBucket }] of nextSegments) {
+      }
+      const nextStateMap = new Map<string, string>();
+      for (const [id, { bucket: measuredBucket }] of nextSegments) {
+        nextStateMap.set(id, measuredBucket);
+        if (this.measuredSegmentStates.get(id) !== measuredBucket) {
           this.map.setFeatureState(target(id), { measuredBucket });
         }
-        this.measuredSegmentStates = new Set(nextSegments.keys());
       }
-    });
+      this.measuredSegmentStates = nextStateMap;
+    }
   }
 
   setTrafficEventsVisible(visible: boolean): void {
     this.trafficEventsVisible = visible;
     this.container.dataset.trafficEvents = visible ? 'on' : 'off';
-    this.whenStyleReady(() => {
-      this.syncTrafficEventsVisibility();
-    });
+    if (!this.ready) {
+      return;
+    }
+    this.syncTrafficEventsVisibility();
+    if (visible) {
+      this.flushTrafficEvents();
+    }
   }
 
   setTrafficEvents(events: readonly TrafficEvent[]): void {
-    this.whenStyleReady(() => {
-      const features: Feature<Point>[] = [];
-      for (const event of events) {
-        const firstPoint = event.records.flatMap((r) => r.points ?? [])[0];
-        if (firstPoint === undefined) continue;
-        features.push({
-          type: 'Feature',
-          geometry: { type: 'Point', coordinates: [firstPoint.longitude, firstPoint.latitude] },
-          properties: {
-            id: event.id,
-            severity: (event.severity ?? 'medium').toLowerCase(),
-            type: event.records[0]?.type ?? 'OTHER',
-          },
-        });
-      }
-      const source = this.map.getSource<GeoJSONSource>(SOURCE.trafficEvents);
-      if (source !== undefined) {
-        source.setData({ type: 'FeatureCollection', features }).catch(reportError);
-      }
-    });
+    this.latestTrafficEvents = events;
+    if (!this.ready || !this.trafficEventsVisible) {
+      return;
+    }
+    this.flushTrafficEvents();
+  }
+
+  private flushTrafficEvents(): void {
+    const features: Feature<Point>[] = [];
+    for (const event of this.latestTrafficEvents) {
+      const firstPoint = event.records.flatMap((r) => r.points ?? [])[0];
+      if (firstPoint === undefined) continue;
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [firstPoint.longitude, firstPoint.latitude] },
+        properties: {
+          id: event.id,
+          severity: (event.severity ?? 'medium').toLowerCase(),
+          type: event.records[0]?.type ?? 'OTHER',
+        },
+      });
+    }
+    const source = this.map.getSource<GeoJSONSource>(SOURCE.trafficEvents);
+    if (source !== undefined) {
+      source.setData({ type: 'FeatureCollection', features }).catch(reportError);
+    }
   }
 
   private syncMeasuredLayersVisibility(): void {
@@ -1035,6 +1070,15 @@ export class MapController {
   setSelected(index: number | null, focus: boolean): void {
     if (focus) this.cameraRequest++;
     this.whenStyleReady(() => {
+      if (index === this.selectedIndex && index !== null) {
+        if (focus && this.selectedStation !== undefined) {
+          const center = this.selectedStation.geometry.coordinates as [number, number];
+          this.map.flyTo({ center, zoom: 11, essential: false, duration: this.flightTo(center) });
+        }
+        return;
+      }
+      const prevIndex = this.selectedIndex;
+      this.selectedIndex = index;
       this.renderer.setSelected(index);
       const feature = index === null ? undefined : this.stations.features[index];
       const selectedId = feature?.properties.id ?? null;
@@ -1047,9 +1091,14 @@ export class MapController {
       this.updateStationLabelFilter();
       this.updateSelectedLabel();
       this.layoutAxisLabels();
-      this.stations.features.forEach((_, id) => {
-        this.map.setFeatureState({ source: SOURCE.stations, id }, { selectionDim: this.selectedId !== null && id !== index });
-      });
+      if (prevIndex !== null && index !== null) {
+        this.map.setFeatureState({ source: SOURCE.stations, id: prevIndex }, { selectionDim: true });
+        this.map.setFeatureState({ source: SOURCE.stations, id: index }, { selectionDim: false });
+      } else {
+        this.stations.features.forEach((_, id) => {
+          this.map.setFeatureState({ source: SOURCE.stations, id }, { selectionDim: this.selectedId !== null && id !== index });
+        });
+      }
       this.container.dataset.selectedStation = this.selectedId ?? '';
       this.renderOd();
       if (focus && feature !== undefined) {
@@ -1060,9 +1109,10 @@ export class MapController {
   }
 
   setStale(stationIds: readonly string[]): void {
+    const staleSet = new Set(stationIds);
     this.whenStyleReady(() => {
       const indices = new Set<number>();
-      this.stations.features.forEach((f, i) => { if (stationIds.includes(f.properties.id)) { indices.add(i); } });
+      this.stations.features.forEach((f, i) => { if (staleSet.has(f.properties.id)) { indices.add(i); } });
       this.renderer.setStale(indices);
     });
   }
@@ -1167,8 +1217,11 @@ export class MapController {
     this.selectedLabel?.remove();
     for (const { marker } of this.directionalLabels.values()) marker.remove();
     this.directionalLabels.clear();
+    for (const { marker } of this.axisLabels.values()) marker.remove();
+    this.axisLabels.clear();
+    this.pendingHover = undefined;
     document.removeEventListener('visibilitychange', this.onVisibility);
-    for (const handle of [this.fadeHandle, this.motionHandle, this.segmentHandle, this.roadHighlightHandle, this.viewportFrame]) {
+    for (const handle of [this.fadeHandle, this.motionHandle, this.segmentHandle, this.roadHighlightHandle, this.viewportFrame, this.hoverHandle]) {
       if (handle !== null) {
         cancelAnimationFrame(handle);
       }
