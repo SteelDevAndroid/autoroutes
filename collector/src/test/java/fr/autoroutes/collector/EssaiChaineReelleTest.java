@@ -23,7 +23,8 @@ import org.springframework.test.context.DynamicPropertySource;
  * {@code mvn test -Dgroups=reseau -DexcludedGroups= -Dtest=EssaiChaineReelleTest}.
  */
 @Tag("reseau")
-@SpringBootTest(properties = {"collector.tick=1s", "collector.sources.dir-events.startup-backfill=10"})
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
+        properties = {"collector.tick=1s", "collector.sources.dir-events.startup-backfill=10"})
 @EmbeddedKafka(partitions = 1)
 class EssaiChaineReelleTest {
 

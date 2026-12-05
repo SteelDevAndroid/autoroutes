@@ -18,8 +18,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /** Avec {@code enabled: false}, aucune requête ne part vers la source, qui est annoncée désactivée (critère 10). */
-@SpringBootTest(properties = {"collector.tick=100ms", "collector.sources.dir-qtv.enabled=false",
-        "collector.sources.dir-events.enabled=false"})
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
+        properties = {"collector.tick=100ms", "collector.sources.dir-qtv.enabled=false",
+                "collector.sources.dir-events.enabled=false"})
 @EmbeddedKafka(partitions = 1)
 class DisabledSourcesTest {
 

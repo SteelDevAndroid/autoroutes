@@ -10,17 +10,20 @@ import fr.autoroutes.collector.CollectorProperties;
 import fr.autoroutes.collector.dir.DirSources;
 import fr.autoroutes.collector.http.ConditionalFetcher.HttpStatusException;
 import fr.autoroutes.collector.model.SourceHealth.Status;
+import fr.autoroutes.collector.model.TrafficMeasurement;
 import fr.autoroutes.collector.publish.TrafficPublisher;
 import fr.autoroutes.collector.source.FetchContext;
 import fr.autoroutes.collector.source.FetchResult;
 import fr.autoroutes.collector.source.SourceDescriptor;
 import fr.autoroutes.collector.source.TrafficSourceConnector;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** Le cadre de collecte, pas le connecteur, décide des nouvelles tentatives, de la suspension et de la santé. */
@@ -104,6 +107,39 @@ class SourceRunnerTest {
         assertThat(runner.health().status()).isEqualTo(Status.ERROR);
     }
 
+    @Test
+    void unFluxFigePasseEnStalePuisRevientActiveAvecMetriques() {
+        var meters = new SimpleMeterRegistry();
+        var connector = new Scripted(false);
+        var runner = new SourceRunner(connector, publisher, Duration.ofMinutes(1), FAILURE, clock,
+                Duration.ofMinutes(30), meters);
+
+        // Premier passage avec donnée fraîche.
+        connector.observedAt = clock.instant();
+        runner.runOnce();
+        assertThat(runner.health().status()).isEqualTo(Status.ACTIVE);
+        assertThat(runner.health().lastDataAt()).isEqualTo(clock.instant());
+        assertThat(runner.health().lastObservedAt()).isEqualTo(clock.instant());
+        assertThat(meters.get("traffic.collector.source.status").tag("source", "dir-qtv").gauge().value()).isEqualTo(0.0);
+        assertThat(meters.get("traffic.collector.records").tag("source", "dir-qtv").tag("kind", "measurement")
+                .counter().count()).isEqualTo(1.0);
+
+        // Le flux reste inchangé (304) au-delà de staleAfter -> STALE.
+        connector.unchanged = true;
+        clock.advance(Duration.ofMinutes(31));
+        runner.runOnce();
+        assertThat(runner.health().status()).isEqualTo(Status.STALE);
+        assertThat(meters.get("traffic.collector.source.status").tag("source", "dir-qtv").gauge().value()).isEqualTo(1.0);
+
+        // Une nouvelle mesure fraîche remet la source ACTIVE.
+        connector.unchanged = false;
+        connector.observedAt = clock.instant();
+        runner.runOnce();
+        assertThat(runner.health().status()).isEqualTo(Status.ACTIVE);
+        assertThat(runner.health().lastDataAt()).isEqualTo(clock.instant());
+        assertThat(meters.get("traffic.collector.source.status").tag("source", "dir-qtv").gauge().value()).isEqualTo(0.0);
+    }
+
     private static TrafficSourceConnector failing(int status) {
         return new TrafficSourceConnector() {
             @Override
@@ -120,7 +156,9 @@ class SourceRunnerTest {
 
     private static final class Scripted implements TrafficSourceConnector {
         boolean fail;
+        boolean unchanged;
         boolean acknowledged;
+        Instant observedAt;
 
         Scripted(boolean fail) {
             this.fail = fail;
@@ -136,8 +174,14 @@ class SourceRunnerTest {
             if (fail) {
                 throw new java.io.IOException("connexion refusée");
             }
-            return new FetchResult(false, java.util.List.of(), java.util.List.of(), java.util.List.of(),
-                    java.util.List.of(), java.util.List.of(), java.util.List.of(), () -> acknowledged = true);
+            if (unchanged) {
+                return FetchResult.nothingNew(() -> acknowledged = true);
+            }
+            var measurements = observedAt == null ? List.<TrafficMeasurement>of() : List.of(new TrafficMeasurement(1,
+                    "dir-qtv:S1:" + observedAt, "dir-qtv", "S1@" + observedAt, "S1", observedAt, 360, observedAt,
+                    observedAt, 90.0, 100, null, "S1@" + observedAt));
+            return new FetchResult(false, List.of(), measurements, List.of(), List.of(), List.of(), List.of(),
+                    () -> acknowledged = true);
         }
     }
 

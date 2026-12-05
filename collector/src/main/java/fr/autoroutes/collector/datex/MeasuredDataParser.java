@@ -22,6 +22,11 @@ public final class MeasuredDataParser {
     private MeasuredDataParser() {
     }
 
+    /** Vérifie qu'une réponse 200 est bien une publication DATEX II {@code MeasuredDataPublication} (et non une page HTML). */
+    public static boolean isValidPublication(String document) {
+        return document != null && document.contains("MeasuredDataPublication");
+    }
+
     public static QtvDocument parse(String document) {
         var header = RecordSplitter.header(document, "siteMeasurements");
         // QTV-DIR : la période est dans l'abonnement ; publicationTime y vaut le début de période (inventaire, 1.1).

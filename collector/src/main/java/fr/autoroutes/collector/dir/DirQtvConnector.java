@@ -12,6 +12,7 @@ import fr.autoroutes.collector.source.FetchContext;
 import fr.autoroutes.collector.source.FetchResult;
 import fr.autoroutes.collector.source.SourceDescriptor;
 import fr.autoroutes.collector.source.TrafficSourceConnector;
+import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -52,17 +53,22 @@ public class DirQtvConnector implements TrafficSourceConnector {
         }
         var document = fetcher.get(baseUrl.resolve("qtvDir.xml"));
         if (document.notModified()) {
-            return FetchResult.nothingNew(() -> {
-                fetcher.commit(date);
-                lastDate = dateText;
-            });
+            // date.txt a été publié avant qtvDir.xml : ne pas valider date.txt pour relire qtvDir.xml au passage suivant.
+            return FetchResult.nothingNew(() -> { });
         }
-        var reference = fetcher.get(baseUrl.resolve("refDir.csv"));
+        if (!MeasuredDataParser.isValidPublication(document.body())) {
+            throw new IOException("Document QTV-DIR invalide (MeasuredDataPublication absente)");
+        }
         var collectedAt = context.clock().instant();
         var publishedAt = HttpDates.parse(document.lastModified());
         var parsed = MeasuredDataParser.parse(document.body());
-        var period = parsed.periodStart() != null && parsed.periodEnd() != null
-                ? (int) Duration.between(parsed.periodStart(), parsed.periodEnd()).toSeconds() : DEFAULT_PERIOD_SECONDS;
+        if (parsed.entries().isEmpty()) {
+            throw new IOException("Document QTV-DIR vide (0 siteMeasurements)");
+        }
+        var reference = fetcher.get(baseUrl.resolve("refDir.csv"));
+        var rawPeriod = parsed.periodStart() != null && parsed.periodEnd() != null
+                ? Duration.between(parsed.periodStart(), parsed.periodEnd()).toSeconds() : 0L;
+        var period = rawPeriod > 0 && rawPeriod <= Integer.MAX_VALUE ? (int) rawPeriod : DEFAULT_PERIOD_SECONDS;
 
         var raw = new ArrayList<RawRecord>();
         var measurements = new ArrayList<TrafficMeasurement>();

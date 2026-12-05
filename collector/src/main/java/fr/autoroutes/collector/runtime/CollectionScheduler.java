@@ -3,6 +3,10 @@ package fr.autoroutes.collector.runtime;
 import fr.autoroutes.collector.model.SourceHealth;
 import fr.autoroutes.collector.publish.TrafficPublisher;
 import fr.autoroutes.collector.source.SourceDescriptor;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.Set;
@@ -27,9 +31,18 @@ public class CollectionScheduler {
     private final Set<String> running = ConcurrentHashMap.newKeySet();
 
     public CollectionScheduler(List<SourceRunner> runners, List<SourceDescriptor> disabled, TrafficPublisher publisher) {
+        this(runners, disabled, publisher, new SimpleMeterRegistry());
+    }
+
+    public CollectionScheduler(List<SourceRunner> runners, List<SourceDescriptor> disabled, TrafficPublisher publisher,
+                               MeterRegistry meters) {
         this.runners = runners;
         this.disabled = disabled;
         this.publisher = publisher;
+        for (var source : disabled) {
+            meters.gauge("traffic.collector.source.status", Tags.of("source", source.id()),
+                    SourceHealth.Status.DISABLED, SourceRunner::statusCode);
+        }
     }
 
     /** Une source désactivée est annoncée comme telle, sans qu'aucune requête ne parte vers elle. */
@@ -37,14 +50,25 @@ public class CollectionScheduler {
     public void announceDisabled() {
         for (var source : disabled) {
             try {
-                publisher.publishHealth(new SourceHealth(1, source, SourceHealth.Status.DISABLED, null, null, null, null,
-                        0, null, 0, null));
+                publisher.publishHealth(disabledHealth(source));
             } catch (Exception e) {
                 LOG.warn("Santé de {} non publiée : {}", source.id(), e.toString());
             }
         }
         LOG.info("Sources actives : {} ; désactivées : {}", runners.stream().map(SourceRunner::sourceId).toList(),
                 disabled.stream().map(SourceDescriptor::id).toList());
+    }
+
+    public List<SourceHealth> statuses() {
+        var result = new ArrayList<SourceHealth>(runners.size() + disabled.size());
+        runners.forEach(r -> result.add(r.health()));
+        disabled.forEach(d -> result.add(disabledHealth(d)));
+        return List.copyOf(result);
+    }
+
+    private static SourceHealth disabledHealth(SourceDescriptor source) {
+        return new SourceHealth(1, source, SourceHealth.Status.DISABLED, null, null, null, null, null, null, 0, null,
+                0, null);
     }
 
     @Scheduled(fixedDelayString = "${collector.tick:10s}")

@@ -3,8 +3,15 @@ package fr.autoroutes.collector;
 import static fr.autoroutes.collector.FixtureServer.fixture;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -16,6 +23,11 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -26,9 +38,20 @@ import tools.jackson.databind.json.JsonMapper;
  * De la source HTTP (rejouée en local) jusqu'à Kafka. QTV-DIR répond, l'Événementiel répond 500 : la seconde passe en
  * erreur, la première continue (critère 7, côté collecteur).
  */
-@SpringBootTest(properties = {"collector.tick=200ms", "collector.failure.initial-backoff=1h"})
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"collector.tick=200ms", "collector.failure.initial-backoff=1h"})
+@Import(CollectorIntegrationTest.FixedClockConfig.class)
 @EmbeddedKafka(partitions = 1)
 class CollectorIntegrationTest {
+
+    @TestConfiguration
+    static class FixedClockConfig {
+        @Bean
+        @Primary
+        Clock testClock() {
+            return Clock.fixed(Instant.parse("2026-12-04T12:12:00Z"), ZoneOffset.UTC);
+        }
+    }
 
     private static final FixtureServer SERVER = new FixtureServer()
             .serve("/QTV-DIR/date.txt", "2026-12-04T13:11:46+0100", "\"d1\"", "Fri, 04 Dec 2026 12:11:48 GMT")
@@ -41,6 +64,9 @@ class CollectorIntegrationTest {
 
     @Autowired
     JsonMapper json;
+
+    @LocalServerPort
+    int port;
 
     @DynamicPropertySource
     static void sources(DynamicPropertyRegistry registry) {
@@ -55,7 +81,7 @@ class CollectorIntegrationTest {
     }
 
     @Test
-    void lesMesuresArriventDansKafkaEtLaSourceEnPanneEstSignalee() {
+    void lesMesuresArriventDansKafkaEtLaSourceEnPanneEstSignalee() throws Exception {
         var measurements = poll("tra.traffic-measurements", 12);
         assertThat(measurements).hasSize(12);
         var first = measurements.stream().filter(r -> r.key().equals("MUM76.h1")).findFirst().orElseThrow();
@@ -77,6 +103,17 @@ class CollectorIntegrationTest {
             health.put(r.key(), json.readTree(r.value()).get("status").asString());
         }
         assertThat(health).containsEntry("dir-qtv", "ACTIVE").containsEntry("dir-events", "ERROR");
+
+        var http = HttpClient.newHttpClient();
+        var readiness = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/actuator/health/readiness"))
+                .GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(readiness.statusCode()).isEqualTo(200);
+        assertThat(readiness.body()).contains("\"UP\"");
+
+        var prometheus = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/actuator/prometheus"))
+                .GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(prometheus.statusCode()).isEqualTo(200);
+        assertThat(prometheus.body()).contains("traffic_collector_source_status");
     }
 
     private List<ConsumerRecord<String, String>> poll(String topic, int atLeast) {

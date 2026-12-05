@@ -32,6 +32,21 @@ class SituationParserTest {
         assertThat(r.roadNumber()).isEqualTo("N0013");
         assertThat(r.direction()).isEqualTo("eastBound");
         assertThat(r.comments()).contains("De Cherbourg vers Paris", "situé 2728 m à l'ouest de La Cambe - Vouilly");
+        assertThat(r.ended()).isTrue();
+        assertThat(r.cancelled()).isFalse();
+        assertThat(s.isClosed()).isTrue();
+    }
+
+    @Test
+    void unEvenementAnnuleEstReconnuClos() {
+        var cancelled = fixture("evenementiel-dir/situation-3714680.xml")
+                .replace("<end>true</end>", "<cancel>true</cancel>");
+        var entries = SituationParser.parse(cancelled);
+        assertThat(entries).singleElement().satisfies(e -> {
+            assertThat(e.situation().records().getFirst().ended()).isFalse();
+            assertThat(e.situation().records().getFirst().cancelled()).isTrue();
+            assertThat(e.situation().isClosed()).isTrue();
+        });
     }
 
     @Test

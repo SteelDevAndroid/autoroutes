@@ -19,20 +19,35 @@ public final class SituationParser {
     private SituationParser() {
     }
 
+    /** Vérifie qu'une réponse 200 est bien une publication DATEX II {@code SituationPublication} (et non une page HTML). */
+    public static boolean isValidPublication(String document) {
+        return document != null && document.contains("SituationPublication");
+    }
+
     public record Entry(String recordId, String xml, Situation situation, String failure) {
     }
 
     public record Situation(String id, int version, String severity, Instant versionTime, List<SituationRecord> records) {
+
+        public boolean isClosed() {
+            return !records.isEmpty() && records.stream().allMatch(SituationRecord::isClosed);
+        }
     }
 
     /**
      * @param locationType {@code Point} ou {@code Linear} ({@code groupOfLocations})
      * @param points       coordonnées WGS84 TPEG, dans l'ordre du document, sans doublon
      * @param direction    {@code tpegDirection}, ou {@code null}
+     * @param ended        {@code lifeCycleManagement/end == true}
+     * @param cancelled    {@code lifeCycleManagement/cancel == true}
      */
     public record SituationRecord(String id, int version, String datexType, String validityStatus, Instant startTime,
                                   Instant endTime, String locationType, List<Position> points, String roadNumber,
-                                  String direction, List<String> comments) {
+                                  String direction, List<String> comments, boolean ended, boolean cancelled) {
+
+        public boolean isClosed() {
+            return ended || cancelled;
+        }
     }
 
     public static List<Entry> parse(String document) {
@@ -67,6 +82,9 @@ public final class SituationParser {
                 Double.parseDouble(p.textAt("longitude").orElseThrow())))));
         var comments = node.children("generalPublicComment").stream()
                 .flatMap(c -> c.findAll("value").stream()).map(XmlNode::text).filter(t -> !t.isEmpty()).toList();
+        var lifecycle = node.child("management").flatMap(m -> m.child("lifeCycleManagement"));
+        var ended = lifecycle.flatMap(l -> l.textAt("end")).map("true"::equalsIgnoreCase).orElse(false);
+        var cancelled = lifecycle.flatMap(l -> l.textAt("cancel")).map("true"::equalsIgnoreCase).orElse(false);
         return new SituationRecord(
                 node.attribute("id").orElseThrow(() -> new IllegalArgumentException("situationRecord sans id")),
                 Integer.parseInt(node.attribute("version").orElse("0")),
@@ -78,6 +96,8 @@ public final class SituationParser {
                 List.copyOf(points),
                 location.flatMap(l -> l.find("roadNumber")).map(XmlNode::text).orElse(null),
                 location.flatMap(l -> l.find("tpegDirection")).map(XmlNode::text).orElse(null),
-                comments);
+                comments,
+                ended,
+                cancelled);
     }
 }
