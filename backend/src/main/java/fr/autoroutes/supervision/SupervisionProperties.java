@@ -15,7 +15,8 @@ public record SupervisionProperties(
         @DefaultValue Stream stream,
         @DefaultValue History history,
         @DefaultValue Assignment assignment,
-        @DefaultValue Security security) {
+        @DefaultValue Security security,
+        @DefaultValue Traffic traffic) {
 
     /** Fichiers produits par scripts/analyse_referentiel.py. */
     /** Chemins en chaînes : la conversion Spring vers Path passe par les ressources et refuse « ../ ». */
@@ -92,5 +93,17 @@ public record SupervisionProperties(
             @DefaultValue("false") boolean enabled,
             @DefaultValue("roles") String rolesClaim,
             @DefaultValue("120") int odQueriesPerMinute) {
+    }
+
+    /** Module trafic multi-sources (phase 4) : consommation Kafka, rattachement, fraîcheur et diffusion SSE. */
+    public record Traffic(
+            @DefaultValue("true") boolean enabled,
+            @DefaultValue("tra.") String topicPrefix,
+            @DefaultValue("../referentiel/trafic/rattachements-dir.csv") String matchesFile,
+            @DefaultValue("0.7") double minConfidence,
+            @DefaultValue("30d") Duration measurementRetention,
+            @DefaultValue("730d") Duration hourRetention,
+            @DefaultValue("PT6M") Duration defaultPeriod,
+            @DefaultValue("PT2M") Duration realtimeMargin) {
     }
 }

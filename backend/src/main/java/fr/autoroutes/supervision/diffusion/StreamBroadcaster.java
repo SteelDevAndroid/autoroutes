@@ -151,6 +151,17 @@ public class StreamBroadcaster implements StreamPublisher, SegmentPublisher {
         }
     }
 
+    /** Diffuse un delta trafic ou santé de source sur le flux SSE existant, sans numéro de séquence péage. */
+    public void publishTraffic(String type, Object payload) {
+        var frame = frame(type, null, snapshotWatermark(), payload);
+        lock.lock();
+        try {
+            broadcast(frame);
+        } finally {
+            lock.unlock();
+        }
+    }
+
     /** Garde les proxys ouverts et permet au client de détecter un serveur muet. */
     @Scheduled(fixedRateString = "PT15S")
     void heartbeat() {

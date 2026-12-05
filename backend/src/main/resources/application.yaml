@@ -79,3 +79,8 @@ supervision:
   kafka:
     topic: toll-events
     rejected-topic: toll-events.rejected
+  traffic:
+    enabled: ${SUPERVISION_TRAFFIC_ENABLED:true}
+    topic-prefix: ${TRAFFIC_TOPIC_PREFIX:tra.}
+    matches-file: ${TRAFFIC_MATCHES_FILE:../referentiel/trafic/rattachements-dir.csv}
+    min-confidence: ${TRAFFIC_MIN_CONFIDENCE:0.7}

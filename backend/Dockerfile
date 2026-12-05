@@ -18,8 +18,10 @@ COPY --from=build /extracted/spring-boot-loader/ ./
 COPY --from=build /extracted/snapshot-dependencies/ ./
 COPY --from=build /extracted/application/ ./
 COPY referentiel/gares-logiques-proposition.csv referentiel/alias-gares.csv /app/referentiel/
+COPY referentiel/trafic/rattachements-dir.csv /app/referentiel/trafic/rattachements-dir.csv
 ENV REFERENTIEL_STATIONS_FILE=/app/referentiel/gares-logiques-proposition.csv \
     REFERENTIEL_ALIASES_FILE=/app/referentiel/alias-gares.csv \
+    TRAFFIC_MATCHES_FILE=/app/referentiel/trafic/rattachements-dir.csv \
     JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
 USER app
 EXPOSE 8080

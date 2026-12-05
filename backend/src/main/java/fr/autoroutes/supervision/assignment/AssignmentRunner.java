@@ -34,6 +34,7 @@ public class AssignmentRunner {
     private final AssignmentService service;
     private final StationAttachment.Report attachment;
     private final String graphVersion;
+    private final int segmentCount;
     private final AtomicReference<SegmentLoads> latest = new AtomicReference<>();
     private final Timer computeTimer;
     private OdSnapshot lastSnapshot;
@@ -46,6 +47,7 @@ public class AssignmentRunner {
         this.service = new AssignmentService(graph, new ShortestPaths(graph, attach, config.pathCacheSize()), config.minVehicles());
         this.attachment = attach.report();
         this.graphVersion = graph.version();
+        this.segmentCount = (int) graph.edges().stream().map(RoadGraph.Edge::id).distinct().count();
         this.liveView = liveView;
         this.publisher = publisher;
         this.computeTimer = Timer.builder("toll.segments.compute").description("Durée d'un cycle d'affectation (s)").register(meters);
@@ -78,6 +80,11 @@ public class AssignmentRunner {
     /** Enrichit uniquement les flux déjà diffusables et bornés par la lecture O/D. */
     public List<OdFlow> routedFlows(List<OdFlow> flows) {
         return service.routedFlows(flows);
+    }
+
+    /** Nombre total de tronçons distincts du graphe routier chargé. */
+    public int segmentCount() {
+        return segmentCount;
     }
 
     /** Contrôle de rattachement des gares au graphe (critère de la phase 2 : moins de 500 m). */
