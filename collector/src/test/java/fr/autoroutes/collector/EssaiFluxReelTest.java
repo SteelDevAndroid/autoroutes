@@ -29,7 +29,13 @@ class EssaiFluxReelTest {
                     Duration.ofSeconds(60), Duration.ofMinutes(30)),
             new CollectorProperties.DirEvents(true,
                     URI.create("https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/Evenementiel-DIR/grt/RRN/"),
-                    Duration.ofSeconds(60), Duration.ofHours(1), 120, 10, Duration.ofHours(2)));
+                    Duration.ofSeconds(60), Duration.ofHours(1), 120, 10, Duration.ofHours(2)),
+            new CollectorProperties.DirEventsDirif(false,
+                    URI.create("https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/Evenementiel-DIR/grt/DIRIF/"),
+                    Duration.ofSeconds(60), Duration.ofHours(1), 120, 10, Duration.ofHours(2)),
+            new CollectorProperties.DirTraficolor(false,
+                    URI.create("https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/TRAFICOLOR-DIR/Lyon/"),
+                    Duration.ofSeconds(60), Duration.ofSeconds(60), Duration.ofMinutes(30)));
 
     private final ConditionalFetcher fetcher = new ConditionalFetcher(Duration.ofSeconds(10), Duration.ofSeconds(60));
     private final FetchContext context = new FetchContext(Clock.systemUTC());

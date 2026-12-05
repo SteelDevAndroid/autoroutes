@@ -42,3 +42,9 @@ collector:
       enabled: ${TRAFFIC_DIR_QTV_ENABLED:true}
     dir-events:
       enabled: ${TRAFFIC_DIR_EVENTS_ENABLED:true}
+    dir-events-dirif:
+      enabled: ${TRAFFIC_DIR_EVENTS_DIRIF_ENABLED:false}
+      base-url: ${TRAFFIC_DIR_EVENTS_DIRIF_URL:https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/Evenementiel-DIR/grt/DIRIF/}
+    dir-traficolor:
+      enabled: ${TRAFFIC_DIR_TRAFICOLOR_ENABLED:false}
+      base-url: ${TRAFFIC_DIR_TRAFICOLOR_URL:https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/TRAFICOLOR-DIR/Lyon/}

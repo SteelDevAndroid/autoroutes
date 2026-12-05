@@ -20,7 +20,9 @@ import org.springframework.test.context.DynamicPropertySource;
 /** Avec {@code enabled: false}, aucune requête ne part vers la source, qui est annoncée désactivée (critère 10). */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = {"collector.tick=100ms", "collector.sources.dir-qtv.enabled=false",
-                "collector.sources.dir-events.enabled=false"})
+                "collector.sources.dir-events.enabled=false",
+                "collector.sources.dir-events-dirif.enabled=false",
+                "collector.sources.dir-traficolor.enabled=false"})
 @EmbeddedKafka(partitions = 1)
 class DisabledSourcesTest {
 
@@ -37,6 +39,8 @@ class DisabledSourcesTest {
         registry.add("spring.kafka.bootstrap-servers", () -> System.getProperty("spring.embedded.kafka.brokers"));
         registry.add("collector.sources.dir-qtv.base-url", () -> SERVER.base("/QTV-DIR/").toString());
         registry.add("collector.sources.dir-events.base-url", () -> SERVER.base("/RRN/").toString());
+        registry.add("collector.sources.dir-events-dirif.base-url", () -> SERVER.base("/DIRIF/").toString());
+        registry.add("collector.sources.dir-traficolor.base-url", () -> SERVER.base("/TRAFICOLOR/").toString());
     }
 
     @AfterAll
@@ -58,11 +62,11 @@ class DisabledSourcesTest {
         try (var consumer = new KafkaConsumer<>(config, new StringDeserializer(), new StringDeserializer())) {
             consumer.subscribe(List.of("tra.traffic-source-health"));
             var deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
-            while (statuses.size() < 2 && System.nanoTime() < deadline) {
+            while (statuses.size() < 4 && System.nanoTime() < deadline) {
                 consumer.poll(Duration.ofMillis(200)).forEach(r -> statuses.put(r.key(), r.value()));
             }
         }
-        assertThat(statuses).containsOnlyKeys("dir-qtv", "dir-events");
+        assertThat(statuses).containsOnlyKeys("dir-qtv", "dir-events", "dir-events-dirif", "dir-traficolor");
         assertThat(statuses.values()).allSatisfy(v -> assertThat(v).contains("\"status\":\"DISABLED\"")
                 .contains("\"licence\":\"Licence Ouverte 2.0\""));
         assertThat(SERVER.requests()).isEmpty();

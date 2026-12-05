@@ -142,6 +142,8 @@ porte le réseau, sinon Docker refuse de le supprimer.
 | `SIMULATOR_RATE` | Événements simulés par seconde | `80` |
 | `TRAFFIC_TOPIC_PREFIX` | Préfixe des topics de trafic, sur le Kafka partagé avec Kafka SQL Explorer ; `kafka-init` crée les topics avec ce préfixe | `tra.` |
 | `TRAFFIC_DIR_QTV_ENABLED`, `TRAFFIC_DIR_EVENTS_ENABLED` | Sources de trafic QTV-DIR (vitesses, débits) et Événementiel DIR. `false` : aucune requête vers la source, annoncée `DISABLED` | `true` |
+| `TRAFFIC_DIR_EVENTS_DIRIF_ENABLED`, `TRAFFIC_DIR_TRAFICOLOR_ENABLED` | Sources DIR optionnelles (Événementiel DIR Île-de-France et Traficolor DIR). `false` : aucune requête vers la source, annoncée `DISABLED` | `false` |
+| `TRAFFIC_DIR_TRAFICOLOR_URL` | URL de l'agglomération Traficolor DIR lorsque `TRAFFIC_DIR_TRAFICOLOR_ENABLED=true` (ex. `…/TRAFICOLOR-DIR/Lyon/`) | `…/Lyon/` |
 | `SIMULATOR_SILENT_STATIONS`, `SIMULATOR_SILENT_AFTER` | Scénario de panne : gares logiques (`GL-…`, séparées par des virgules) qui cessent d'émettre après le délai donné (`90s`), y compris comme entrée d'un trajet. Elles passent ensuite `STALE` dans `etat_gare`. Une gare inconnue du référentiel fait refuser le démarrage | vide, `0s` |
 | `VITE_BASEMAP_URL`, `VITE_MOTORWAYS_URL`, `VITE_GLYPHS_URL`, `VITE_SPRITE_URL` | Ressources cartographiques, **intégrées au frontend à la construction**. Vides = fond neutre sans libellés | tuiles locales (`/tiles/…`) |
 | `SUPERVISION_PROFILE` | `auth` : connexion OIDC obligatoire (profil Spring `auth`). Vide : sans authentification | vide |
