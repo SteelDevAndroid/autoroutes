@@ -26,10 +26,10 @@ class EssaiFluxReelTest {
     private static final CollectorProperties.Sources DEFAUTS = new CollectorProperties.Sources(
             new CollectorProperties.DirQtv(true,
                     URI.create("https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/QTV-DIR/"),
-                    Duration.ofSeconds(60)),
+                    Duration.ofSeconds(60), Duration.ofMinutes(30)),
             new CollectorProperties.DirEvents(true,
                     URI.create("https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/Evenementiel-DIR/grt/RRN/"),
-                    Duration.ofSeconds(60), Duration.ofHours(1), 120, 10));
+                    Duration.ofSeconds(60), Duration.ofHours(1), 120, 10, Duration.ofHours(2)));
 
     private final ConditionalFetcher fetcher = new ConditionalFetcher(Duration.ofSeconds(10), Duration.ofSeconds(60));
     private final FetchContext context = new FetchContext(Clock.systemUTC());

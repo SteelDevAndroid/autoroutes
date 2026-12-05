@@ -2,12 +2,12 @@ package fr.autoroutes.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import fr.autoroutes.mcp.AnomalyReporter.Anomaly;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -15,6 +15,7 @@ import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -43,15 +44,21 @@ class AnomalyReporterTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void publishesAStandaloneReportWithTheExactContractFields() {
-        when(kafka.send(eq("toll-events"), eq("La Boisse"), anyString()))
+        when(kafka.send(any(ProducerRecord.class)))
                 .thenReturn(CompletableFuture.completedFuture((SendResult<String, String>) null));
 
         var published = reporter().publish(LA_BOISSE, List.of(new Anomaly(" Barrière bloquée ", 1, "haute")), "agent");
 
-        var payload = ArgumentCaptor.forClass(String.class);
-        verify(kafka).send(eq("toll-events"), eq("La Boisse"), payload.capture());
-        var event = json.readTree(payload.getValue());
+        var sent = ArgumentCaptor.forClass(ProducerRecord.class);
+        verify(kafka).send(sent.capture());
+        var record = (ProducerRecord<String, String>) sent.getValue();
+        assertThat(record.topic()).isEqualTo("toll-events");
+        assertThat(record.key()).isEqualTo("La Boisse");
+        assertThat(new String(record.headers().lastHeader("x-provenance").value(), StandardCharsets.UTF_8))
+                .isEqualTo("observed");
+        var event = json.readTree(record.value());
         assertThat(event.path("eventId").asString()).startsWith("mcp-").isEqualTo(published.eventId());
         assertThat(event.path("stationName").asString()).isEqualTo("La Boisse");
         assertThat(event.path("type").asString()).isEqualTo("ANOMALY_REPORT");
@@ -71,8 +78,9 @@ class AnomalyReporterTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void reportsAFailureWhenKafkaDoesNotAcknowledge() {
-        when(kafka.send(anyString(), anyString(), anyString())).thenReturn(new CompletableFuture<>());
+        when(kafka.send(any(ProducerRecord.class))).thenReturn(new CompletableFuture<>());
 
         assertThatThrownBy(() -> reporter().publish(LA_BOISSE, List.of(), "agent"))
                 .isInstanceOf(IllegalStateException.class)

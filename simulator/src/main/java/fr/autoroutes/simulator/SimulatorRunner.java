@@ -1,6 +1,7 @@
 package fr.autoroutes.simulator;
 
 import java.time.Clock;
+import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -18,8 +19,9 @@ class SimulatorRunner {
     private final KafkaTemplate<String, String> kafka;
     private final SimulatorProperties properties;
     private final Clock clock;
+    private final AtomicLong sent = new AtomicLong();
+    private final AtomicLong failed = new AtomicLong();
     private double carry;
-    private long sent;
     private long lastReport;
 
     SimulatorRunner(EventFactory factory, KafkaTemplate<String, String> kafka, SimulatorProperties properties,
@@ -42,12 +44,24 @@ class SimulatorRunner {
             if (!properties.provenance().isBlank()) {
                 message.headers().add("x-provenance", properties.provenance().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             }
-            kafka.send(message);
+            kafka.send(message).whenComplete((res, err) -> {
+                if (err != null) {
+                    failed.incrementAndGet();
+                } else {
+                    sent.incrementAndGet();
+                }
+            });
         }
-        sent += count;
         var now = clock.millis();
         if (now - lastReport >= 60_000) {
-            LOG.info("{} événements simulés émis, {} gares avec incidents simulés", sent, factory.stationsWithIncidents());
+            var failures = failed.getAndSet(0);
+            if (failures > 0) {
+                LOG.warn("{} événements simulés non transmis à Kafka sur la dernière minute ({} émis au total)",
+                        failures, sent.get());
+            } else {
+                LOG.info("{} événements simulés émis, {} gares avec incidents simulés", sent.get(),
+                        factory.stationsWithIncidents());
+            }
             lastReport = now;
         }
     }

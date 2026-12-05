@@ -19,6 +19,8 @@ test.describe('démonstration (flux simulé)', () => {
   });
 
   test('le relief régional et le parcours des gares de l’A43 conservent le mode de vue', async ({ page }) => {
+    // Le rendu WebGL du relief 3D sous SwiftShader dépasse régulièrement 60 s en CI.
+    test.slow();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const host = 'https://tiles.mapterhorn.com';
     let tileRequests = 0;
@@ -296,8 +298,25 @@ test.describe('démonstration (flux simulé)', () => {
   });
 
   test('seuls les flux de l’axe sélectionné sont animés, sauf avec « Réduire les animations »', async ({ page }) => {
-    // Trafic reproductible : l'axe A7 doit avoir des flux à chaque exécution.
-    await page.addInitScript({ content: 'let trafficSeed = 1234; Math.random = () => ((trafficSeed = (1664525 * trafficSeed + 1013904223) >>> 0) / 4294967296);' });
+    // Trafic reproductible (A7) et horloge rAF/performance bornée à 16 ms/image pour éviter que SwiftShader ne dégrade FrameLoop.
+    await page.addInitScript({ content: `
+      let trafficSeed = 1234;
+      Math.random = () => ((trafficSeed = (1664525 * trafficSeed + 1013904223) >>> 0) / 4294967296);
+      const realPerfNow = performance.now.bind(performance);
+      const realRaf = window.requestAnimationFrame.bind(window);
+      let virtualNow = realPerfNow();
+      let lastFrameRealTs = -1;
+      performance.now = () => virtualNow;
+      window.requestAnimationFrame = (cb) => realRaf((ts) => {
+        if (ts !== lastFrameRealTs) {
+          if (lastFrameRealTs >= 0) {
+            virtualNow += Math.min(16, Math.max(0, ts - lastFrameRealTs));
+          }
+          lastFrameRealTs = ts;
+        }
+        cb(virtualNow);
+      });
+    ` });
     const errors: string[] = [];
     page.on('pageerror', (error) => { errors.push(error.message); });
     await page.goto('/');
@@ -320,7 +339,7 @@ test.describe('démonstration (flux simulé)', () => {
     await expect(page.locator('html')).toHaveAttribute('data-reduced-motion', 'true');
 
     await page.getByLabel('Réduire les animations').uncheck();
-    await expect(map).toHaveAttribute('data-flow-motion', 'on');
+    await expect(map).toHaveAttribute('data-flow-motion', 'on', { timeout: 30_000 });
 
     await page.getByRole('button', { name: /Revenir à la vue d’ensemble/ }).click();
     await expect(page.getByLabel('Flux origine → destination')).toBeChecked();

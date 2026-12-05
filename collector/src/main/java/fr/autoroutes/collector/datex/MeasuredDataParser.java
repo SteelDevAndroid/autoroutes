@@ -22,6 +22,11 @@ public final class MeasuredDataParser {
     private MeasuredDataParser() {
     }
 
+    /** Vérifie qu'une réponse 200 est bien une publication DATEX II {@code MeasuredDataPublication} (et non une page HTML). */
+    public static boolean isValidPublication(String document) {
+        return document != null && document.contains("MeasuredDataPublication");
+    }
+
     public static QtvDocument parse(String document) {
         var header = RecordSplitter.header(document, "siteMeasurements");
         // QTV-DIR : la période est dans l'abonnement ; publicationTime y vaut le début de période (inventaire, 1.1).
@@ -51,9 +56,24 @@ public final class MeasuredDataParser {
         for (var basic : node.findAll("basicData")) {
             var type = basic.attribute("type").orElse("");
             switch (type) {
-                case "TrafficFlow" -> flow = value(basic, "vehicleFlow", "vehicleFlowRate").orElse(null);
-                case "TrafficSpeed" -> speed = value(basic, "averageVehicleSpeed", "speed").orElse(null);
-                case "TrafficStatus" -> status = basic.find("trafficStatusValue").map(XmlNode::text).orElse(null);
+                case "TrafficFlow" -> {
+                    var parsed = value(basic, "vehicleFlow", "vehicleFlowRate").orElse(null);
+                    if (parsed != null) {
+                        flow = parsed;
+                    }
+                }
+                case "TrafficSpeed" -> {
+                    var parsed = value(basic, "averageVehicleSpeed", "speed").orElse(null);
+                    if (parsed != null) {
+                        speed = parsed;
+                    }
+                }
+                case "TrafficStatus" -> {
+                    var parsed = basic.find("trafficStatusValue").map(XmlNode::text).filter(t -> !t.isEmpty()).orElse(null);
+                    if (parsed != null) {
+                        status = parsed;
+                    }
+                }
                 default -> { }
             }
         }
@@ -74,7 +94,7 @@ public final class MeasuredDataParser {
     }
 
     private static Instant firstTime(String header, String tag) {
-        var matcher = Pattern.compile("<(?:\\w+:)?" + tag + ">([^<]+)<").matcher(header);
+        var matcher = Pattern.compile("<(?:[\\w.-]+:)?" + tag + ">([^<]+)<").matcher(header);
         return matcher.find() ? instant(matcher.group(1)) : null;
     }
 }

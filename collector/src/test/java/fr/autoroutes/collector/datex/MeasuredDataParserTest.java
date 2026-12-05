@@ -63,6 +63,23 @@ class MeasuredDataParserTest {
                 .contains(Instant.parse("1970-01-01T00:00:00Z"));
     }
 
+    @Test
+    void unSecondBasicDataVideNEcrasePasUneValeurDejaExtraite() {
+        var xml = """
+                <d2LogicalModel>
+                  <siteMeasurements>
+                    <measurementSiteReference id="S1"/>
+                    <measurementTimeDefault>2026-12-04T13:06:00+01:00</measurementTimeDefault>
+                    <basicData xsi:type="TrafficSpeed"><averageVehicleSpeed numberOfInputValuesUsed="10"><speed>112.0</speed></averageVehicleSpeed></basicData>
+                    <basicData xsi:type="TrafficSpeed"/>
+                  </siteMeasurements>
+                </d2LogicalModel>
+                """;
+        var parsed = MeasuredDataParser.parse(xml);
+        assertThat(parsed.entries()).singleElement()
+                .satisfies(e -> assertThat(e.measurement().speed()).isEqualTo(new QtvDocument.Value(112.0, 10)));
+    }
+
     private QtvDocument.SiteMeasurement measurement(String siteId) {
         return document.entries().stream().filter(e -> siteId.equals(e.recordId())).findFirst().orElseThrow().measurement();
     }

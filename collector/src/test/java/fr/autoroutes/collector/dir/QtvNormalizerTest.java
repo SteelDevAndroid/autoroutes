@@ -78,6 +78,22 @@ class QtvNormalizerTest {
         assertThat(accept(measurement).id()).isEqualTo(accept(measurement).id());
     }
 
+    @Test
+    void lesValeursNonFiniesOuHorsBornesDeviennentNull() {
+        var nan = accept(new SiteMeasurement("X", OBSERVED, new Value(Double.NaN, 5), new Value(Double.NaN, 5), null));
+        assertThat(nan.flowVehPerHour()).isNull();
+        assertThat(nan.speedKmh()).isNull();
+
+        var inf = accept(new SiteMeasurement("X", OBSERVED, new Value(Double.POSITIVE_INFINITY, 5),
+                new Value(Double.NEGATIVE_INFINITY, 5), null));
+        assertThat(inf.flowVehPerHour()).isNull();
+        assertThat(inf.speedKmh()).isNull();
+
+        var extreme = accept(new SiteMeasurement("X", OBSERVED, new Value(100_000, 5), new Value(350.0, 5), null));
+        assertThat(extreme.flowVehPerHour()).isNull();
+        assertThat(extreme.speedKmh()).isNull();
+    }
+
     private static TrafficMeasurement accept(SiteMeasurement m) {
         var outcome = QtvNormalizer.normalize("dir-qtv", m, 360, PUBLISHED, COLLECTED,
                 DirQtvConnector.rawRecordId(m.siteId(), OBSERVED));

@@ -1,6 +1,7 @@
 package fr.autoroutes.mcp;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -72,8 +74,9 @@ public class AnomalyReporter {
         event.put("eventTime", published.eventTime().toString());
         event.put("anomalies", report);
         try {
-            kafka.send(properties.topic(), station.name(), json.writeValueAsString(event))
-                    .get(properties.sendTimeout().toMillis(), TimeUnit.MILLISECONDS);
+            var record = new ProducerRecord<>(properties.topic(), station.name(), json.writeValueAsString(event));
+            record.headers().add("x-provenance", "observed".getBytes(StandardCharsets.UTF_8));
+            kafka.send(record).get(properties.sendTimeout().toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Publication interrompue : rapport non transmis", e);

@@ -25,7 +25,8 @@ public final class RefDirParser {
     public static Result parse(String sourceId, String csv, String referenceVersion) {
         var sites = new ArrayList<MeasurementSite>();
         var rejections = new ArrayList<Rejection>();
-        for (var line : csv.split("\\R")) {
+        var clean = csv != null && csv.startsWith("\uFEFF") ? csv.substring(1) : csv;
+        for (var line : clean.split("\\R")) {
             if (line.isBlank() || line.startsWith("code_pme;")) {
                 continue;
             }
@@ -46,7 +47,11 @@ public final class RefDirParser {
     }
 
     private static MeasurementSite.Position position(String x, String y) {
-        return x.isBlank() || y.isBlank() ? null : Lambert93.toWgs84(Double.parseDouble(x), Double.parseDouble(y));
+        if (x.isBlank() || y.isBlank()) {
+            return null;
+        }
+        var pos = Lambert93.toWgs84(Double.parseDouble(x), Double.parseDouble(y));
+        return Double.isFinite(pos.latitude()) && Double.isFinite(pos.longitude()) ? pos : null;
     }
 
     private static String blank(String value) {

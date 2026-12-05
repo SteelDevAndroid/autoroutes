@@ -2,10 +2,12 @@ package fr.autoroutes.collector.dir;
 
 import static fr.autoroutes.collector.FixtureServer.fixture;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import fr.autoroutes.collector.FixtureServer;
 import fr.autoroutes.collector.http.ConditionalFetcher;
 import fr.autoroutes.collector.source.FetchContext;
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -73,6 +75,40 @@ class DirQtvConnectorTest {
         assertThat(second.unchanged()).isFalse();
         assertThat(second.measurements()).extracting(m -> m.id())
                 .containsExactlyElementsOf(first.measurements().stream().map(m -> m.id()).toList());
+    }
+
+    @Test
+    void siDateTxtChangeAvantQtvDirLaTrancheNestPasPerdue() throws Exception {
+        var connector = connector();
+        connector.fetch(CONTEXT).acknowledge().run();
+
+        // Bison Futé met à jour date.txt avant qtvDir.xml : qtvDir.xml renvoie encore 304 (même ETag "q1").
+        server.serve("/QTV-DIR/date.txt", "2026-12-04T13:17:46+0100", "\"d2\"", "Fri, 04 Dec 2026 12:17:46 GMT");
+        var interim = connector.fetch(CONTEXT);
+        assertThat(interim.unchanged()).isTrue();
+        interim.acknowledge().run();
+
+        // Au passage suivant, date.txt est inchangé ("d2"), mais qtvDir.xml est enfin mis à jour ("q2") : il doit être lu.
+        server.serve("/QTV-DIR/qtvDir.xml", fixture("qtv-dir/qtvDir-extrait.xml"), "\"q2\"",
+                "Fri, 04 Dec 2026 12:17:48 GMT");
+        var recovered = connector.fetch(CONTEXT);
+        assertThat(recovered.unchanged()).isFalse();
+        assertThat(recovered.measurements()).hasSize(12);
+    }
+
+    @Test
+    void uneReponseHtmlOuVideEn200EstRejeteeSansValiderLeCache() {
+        var connector = connector();
+        server.serve("/QTV-DIR/qtvDir.xml", "<html><body>Maintenance</body></html>", "\"html\"", LAST_MODIFIED);
+        assertThatThrownBy(() -> connector.fetch(CONTEXT))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("MeasuredDataPublication");
+
+        server.serve("/QTV-DIR/qtvDir.xml", "<d2LogicalModel><payloadPublication xsi:type=\"MeasuredDataPublication\"/></d2LogicalModel>",
+                "\"empty\"", LAST_MODIFIED);
+        assertThatThrownBy(() -> connector.fetch(CONTEXT))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("vide");
     }
 
     private DirQtvConnector connector() {

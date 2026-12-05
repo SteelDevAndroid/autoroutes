@@ -17,11 +17,14 @@ public record CollectorProperties(
         @DefaultValue("tra.") String topicPrefix,
         @DefaultValue("observed") String provenance,
         @DefaultValue("10s") Duration tick,
+        @DefaultValue("60s") Duration ackTimeout,
         @DefaultValue Http http,
         @DefaultValue Failure failure,
         @DefaultValue Sources sources) {
 
-    public record Http(@DefaultValue("10s") Duration connectTimeout, @DefaultValue("60s") Duration readTimeout) {
+    public record Http(@DefaultValue("10s") Duration connectTimeout,
+                       @DefaultValue("60s") Duration readTimeout,
+                       @DefaultValue("16777216") long maxResponseBytes) {
     }
 
     /**
@@ -38,11 +41,13 @@ public record CollectorProperties(
     /**
      * @param checkInterval intervalle de lecture de {@code date.txt} (24 octets) ; le document n'est téléchargé que
      *                      s'il a changé, donc au plus une fois par période de publication (6 min)
+     * @param staleAfter    durée sans donnée neuve ou âge maximal d'observation avant statut {@code STALE}
      */
     public record DirQtv(
             @DefaultValue("true") boolean enabled,
             @DefaultValue("https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/QTV-DIR/") URI baseUrl,
-            @DefaultValue("60s") Duration checkInterval) {
+            @DefaultValue("60s") Duration checkInterval,
+            @DefaultValue("30m") Duration staleAfter) {
     }
 
     /**
@@ -50,6 +55,7 @@ public record CollectorProperties(
      *                           situations closes
      * @param maxFilesPerPass    fichiers unitaires lus au plus par passage ; au-delà, reprise par l'agrégat
      * @param startupBackfill    fichiers unitaires relus au démarrage, après l'agrégat, pour couvrir l'heure écoulée
+     * @param staleAfter         durée sans donnée neuve avant statut {@code STALE}
      */
     public record DirEvents(
             @DefaultValue("true") boolean enabled,
@@ -57,6 +63,7 @@ public record CollectorProperties(
             @DefaultValue("60s") Duration checkInterval,
             @DefaultValue("1h") Duration snapshotInterval,
             @DefaultValue("120") int maxFilesPerPass,
-            @DefaultValue("90") int startupBackfill) {
+            @DefaultValue("90") int startupBackfill,
+            @DefaultValue("2h") Duration staleAfter) {
     }
 }

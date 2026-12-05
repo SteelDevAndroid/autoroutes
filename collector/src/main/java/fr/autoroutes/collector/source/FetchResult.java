@@ -5,6 +5,7 @@ import fr.autoroutes.collector.model.RawRecord;
 import fr.autoroutes.collector.model.Rejection;
 import fr.autoroutes.collector.model.TrafficEvent;
 import fr.autoroutes.collector.model.TrafficMeasurement;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -24,5 +25,21 @@ public record FetchResult(boolean unchanged, List<RawRecord> raw, List<TrafficMe
 
     public int recordCount() {
         return measurements.size() + events.size();
+    }
+
+    /** Horodatage d'observation le plus récent parmi les mesures et événements collectés, ou {@code null}. */
+    public Instant latestObservedAt() {
+        Instant latest = null;
+        for (var m : measurements) {
+            if (m.observedAt() != null && (latest == null || m.observedAt().isAfter(latest))) {
+                latest = m.observedAt();
+            }
+        }
+        for (var e : events) {
+            if (e.updatedAt() != null && (latest == null || e.updatedAt().isAfter(latest))) {
+                latest = e.updatedAt();
+            }
+        }
+        return latest;
     }
 }

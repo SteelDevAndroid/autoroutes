@@ -72,6 +72,8 @@ class TollEventParserTest {
             "{\"eventId\":\"e\",\"stationName\":\" \",\"type\":\"ENTRY\",\"eventTime\":\"2026-10-22T07:00:00Z\"} | INVALID_FIELD | stationName",
             "{\"eventId\":\"e\",\"stationName\":\"A\",\"type\":\"ENTRY\",\"eventTime\":\"hier\"}            | INVALID_FIELD     | eventTime",
             "{\"eventId\":\"e\",\"stationName\":\"A\",\"type\":\"ENTRY\",\"eventTime\":\"2026-10-22T08:06:00Z\"} | FUTURE_EVENT_TIME | eventTime",
+            "{\"eventId\":\"e\",\"stationName\":\"A\",\"type\":\"EXIT\",\"eventTime\":\"2026-10-22T07:00:00Z\",\"entryTime\":\"2026-10-22T07:05:00Z\"} | INVALID_FIELD | entryTime",
+            "{\"eventId\":\"e\",\"stationName\":\"A\",\"type\":\"EXIT\",\"eventTime\":\"2026-10-22T08:10:00Z\",\"entryTime\":\"2026-10-22T08:06:00Z\"} | FUTURE_EVENT_TIME | eventTime",
             "{\"eventId\":\"e\",\"stationName\":\"A\",\"type\":\"ENTRY\",\"eventTime\":\"2026-10-22T07:00:00Z\",\"vehicleCount\":0} | INVALID_FIELD | vehicleCount",
             "{\"eventId\":\"e\",\"stationName\":\"A\",\"type\":\"ENTRY\",\"eventTime\":\"2026-10-22T07:00:00Z\",\"vehicleCount\":\"2\"} | INVALID_FIELD | vehicleCount"
     })
@@ -89,5 +91,14 @@ class TollEventParserTest {
                 """);
 
         assertThat(result).isEqualTo(new ParseResult.Rejected("e-9", RejectReason.MISSING_FIELD, "eventTime"));
+    }
+
+    @Test
+    void rejectsExitWhenEntryTimeIsAfterNowEvenIfEventTimeIsWithinClockSkew() {
+        var result = parser.parse("""
+                {"eventId":"e-10","stationName":"A","type":"EXIT","eventTime":"2026-10-22T08:04:00Z","entryTime":"2026-10-22T08:06:00Z"}
+                """);
+
+        assertThat(result).isEqualTo(new ParseResult.Rejected("e-10", RejectReason.INVALID_FIELD, "entryTime"));
     }
 }

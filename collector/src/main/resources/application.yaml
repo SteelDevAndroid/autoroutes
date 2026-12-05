@@ -1,22 +1,38 @@
 spring:
   application:
     name: supervision-collector
-  main:
-    web-application-type: none
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
     # Cluster partagé avec Kafka SQL Explorer : PLAINTEXT par défaut (docker compose), SASL/TLS par variables.
     security:
       protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+    properties:
+      sasl.mechanism: ${KAFKA_SASL_MECHANISM:PLAIN}
+      # Secret : fourni par l'environnement, jamais versionné ni journalisé.
+      sasl.jaas.config: ${KAFKA_SASL_JAAS_CONFIG:}
     producer:
       acks: all
       properties:
         enable.idempotence: true
         linger.ms: 20
         compression.type: zstd
-        sasl.mechanism: ${KAFKA_SASL_MECHANISM:PLAIN}
-        # Secret : fourni par l'environnement, jamais versionné ni journalisé.
-        sasl.jaas.config: ${KAFKA_SASL_JAAS_CONFIG:}
+
+server:
+  port: ${COLLECTOR_PORT:8082}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,collector
 
 collector:
   topic-prefix: ${TRAFFIC_TOPIC_PREFIX:tra.}

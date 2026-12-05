@@ -20,6 +20,8 @@ import java.time.Instant;
 public final class QtvNormalizer {
 
     static final Instant OLDEST_PLAUSIBLE = Instant.parse("2000-01-01T00:00:00Z");
+    static final double MAX_PLAUSIBLE_SPEED_KMH = 250.0;
+    static final int MAX_PLAUSIBLE_FLOW_VEH_PER_HOUR = 50_000;
 
     private QtvNormalizer() {
     }
@@ -48,14 +50,16 @@ public final class QtvNormalizer {
     }
 
     static Integer flow(QtvDocument.Value value) {
-        if (value == null || isEmpty(value) || value.value() < 0) {
+        if (value == null || isEmpty(value) || !Double.isFinite(value.value())
+                || value.value() < 0 || value.value() > MAX_PLAUSIBLE_FLOW_VEH_PER_HOUR) {
             return null;
         }
         return (int) Math.round(value.value());
     }
 
     static Double speed(QtvDocument.Value value) {
-        if (value == null || isEmpty(value) || value.value() <= 0) {
+        if (value == null || isEmpty(value) || !Double.isFinite(value.value())
+                || value.value() <= 0 || value.value() > MAX_PLAUSIBLE_SPEED_KMH) {
             return null;
         }
         return value.value();
