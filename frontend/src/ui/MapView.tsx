@@ -6,6 +6,7 @@ import type { StationStore } from '../state/stationStore';
 import { useUiStore } from '../state/uiStore';
 import { trafficMotionState } from '../animation/trafficMotion';
 import { useAppearanceStore } from '../state/appearanceStore';
+import { useTrafficStore } from '../traffic/trafficStore';
 
 /**
  * Monte la carte une seule fois. Les changements d'interface sont relayés au contrôleur par abonnement
@@ -38,7 +39,22 @@ export function MapView({ stations, store, onReady }: {
       onAxisHover: (axis) => { useUiStore.getState().setHoverAxis(axis); },
       onAxisClick: (axis) => { useUiStore.getState().chooseAxis(axis); },
       onTrafficOverviewChange: (overview) => { useUiStore.getState().setTrafficOverview(overview); },
+      onSelectTrafficSegment: (segmentId, siteId) => {
+        if (segmentId !== null || siteId !== null) {
+          useUiStore.getState().select(null);
+          if (useUiStore.getState().diagnosticOpen) useUiStore.getState().toggleDiagnostic();
+          useTrafficStore.getState().selectSegment(segmentId, siteId);
+        }
+      },
+      onSelectTrafficEvent: (eventId) => {
+        if (eventId !== null) {
+          useUiStore.getState().select(null);
+          if (useUiStore.getState().diagnosticOpen) useUiStore.getState().toggleDiagnostic();
+          useTrafficStore.getState().selectEvent(eventId);
+        }
+      },
     });
+    const traffic = useTrafficStore.getState();
     controller.setLayers(ui.layers);
     controller.setConcession(ui.concession);
     controller.setAnomaliesVisible(ui.mode === 'live');
@@ -48,6 +64,10 @@ export function MapView({ stations, store, onReady }: {
     controller.setActiveAxis(ui.hoverAxis ?? (ui.odFilters.axis || null));
     controller.setMotionAxis(ui.odFilters.axis);
     controller.setTrafficMotion(trafficMotionState(ui));
+    controller.setMeasuredTrafficVisible(traffic.measuredLayer);
+    controller.setMeasuredTraffic(traffic.measurements);
+    controller.setTrafficEventsVisible(traffic.eventsLayer);
+    controller.setTrafficEvents(traffic.events);
     if (ui.segments !== null) controller.setSegmentLoads(ui.segments.loads, ui.segmentReference ?? 0);
     const unsubscribe = useUiStore.subscribe((state, previous) => {
       if (state.connection !== previous.connection || state.freshness !== previous.freshness || state.mode !== previous.mode
@@ -77,10 +97,17 @@ export function MapView({ stations, store, onReady }: {
     const unsubscribeAppearance = useAppearanceStore.subscribe((state, previous) => {
       if (state.scheme !== previous.scheme) controller.setAppearance(state.scheme);
     });
+    const unsubscribeTraffic = useTrafficStore.subscribe((state, previous) => {
+      if (state.measuredLayer !== previous.measuredLayer) controller.setMeasuredTrafficVisible(state.measuredLayer);
+      if (state.measurements !== previous.measurements) controller.setMeasuredTraffic(state.measurements);
+      if (state.eventsLayer !== previous.eventsLayer) controller.setTrafficEventsVisible(state.eventsLayer);
+      if (state.events !== previous.events) controller.setTrafficEvents(state.events);
+    });
     onReady(controller);
     return () => {
       unsubscribe();
       unsubscribeAppearance();
+      unsubscribeTraffic();
       onReady(null);
       controller.destroy();
       useUiStore.getState().setTrafficOverview(false);

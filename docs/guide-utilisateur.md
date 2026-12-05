@@ -58,6 +58,14 @@ Les entrées et sorties sont des observations d’événements. Le chemin emprun
 
 L’état de connexion et l’heure de dernière donnée expliquent la fraîcheur de l’affichage. Quand les données deviennent anciennes, les animations se figent et les dernières valeurs restent consultables. Voir [Animation et fraîcheur](animation-trafic.md).
 
+## Trafic routier mesuré et événements (DIR)
+
+1. Dans « Couches et gares », cocher **Trafic mesuré (DIR)** pour afficher les vitesses et débits mesurés sur le réseau non concédé, et **Événements routiers (DIR)** pour afficher les accidents, bouchons, chantiers et fermetures.
+2. Cliquer sur un point de mesure, un événement ou un tronçon pour ouvrir sa fiche :
+   - la fiche de tronçon affiche la vitesse (`km/h`), le débit (`véh./h`), la fraîcheur (`Temps réel`, `Récent`, `Dégradé`, `Périmé`), la méthode et la confiance de rattachement ainsi que l’historique (`6 min` ou `1 h`). Une mesure absente reste « – » et n’est jamais remplacée par zéro ;
+   - les tronçons sans capteur ouvert (en particulier le réseau concédé) restent neutres et affichent **Non couvert**.
+3. Le bouton **Sources** ouvre l’état des sources configurées (statut, dernière et prochaine collecte, Licence Ouverte 2.0) et compare séparément la couverture du **réseau non concédé (DIR)** et du **réseau concédé (SCA)**. En mode démonstration, ces jeux sont explicitement étiquetés « simulé ».
+
 ## Relire une période
 
 Utiliser le mode relecture et choisir la période disponible dans l’historique. Les courbes de trafic suivent l’horloge de relecture, avec une fenêtre glissante d’une heure. L’état historique des anomalies n’est pas reconstitué. Revenir au direct pour retrouver les événements courants ; le suivi local du direct est séparé de celui de la relecture.

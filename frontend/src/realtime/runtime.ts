@@ -1,5 +1,6 @@
 import type { StationStore } from '../state/stationStore';
 import { useUiStore } from '../state/uiStore';
+import { useTrafficStore } from '../traffic/trafficStore';
 import { StreamClient } from './streamClient';
 import type { EventSourceFactory } from './streamClient';
 import type { StreamMessage } from './protocol';
@@ -47,6 +48,15 @@ export function startRealtime(options: RealtimeOptions): () => void {
         return undefined;
       case 'segments':
         ui.setSegments({ graphVersion: message.payload.graphVersion, algorithm: message.payload.algorithm, loads: message.payload.loads });
+        return undefined;
+      case 'traffic-delta':
+        useTrafficStore.getState().applyMeasurementDelta(message.payload);
+        return undefined;
+      case 'traffic-event':
+        useTrafficStore.getState().applyEventDelta(message.payload);
+        return undefined;
+      case 'traffic-source':
+        useTrafficStore.getState().applySourceHealth(message.payload);
         return undefined;
       case 'heartbeat':
         return undefined;

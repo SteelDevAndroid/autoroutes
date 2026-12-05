@@ -238,3 +238,9 @@ Chaque compteur dispose d’une mini-courbe SVG. Pour les entrées, sorties et p
 Les anomalies et les gares actives n’ont pas d’historique serveur : leur compteur est suivi depuis l’ouverture, pendant au plus une heure, avec le repère `Suivi` tant que la période est partielle. La démonstration et l’indisponibilité de l’historique utilisent également ce suivi local, explicitement nommé « évolution du compteur ». Les trous de données ne deviennent ni des zéros ni des raccords de courbe. Aucun état d’anomalie historique n’est inventé en relecture.
 
 En relecture, l’historique de trafic est chargé une seule fois sur la période et son heure de recul, puis la fenêtre suit l’horloge virtuelle. Les courbes du direct et de la relecture restent séparées. Le bandeau conserve ses actions de clic vers les listes de gares et son affichage compact sur mobile.
+
+### Trafic mesuré, événements DIR et écran Sources (phase 4, étape 6)
+
+- Deux couches distinctes s’ajoutent dans « Couches et gares » sans modifier les estimations de péage : **Trafic mesuré (DIR)** (`segments-measured` en trait plein et points `traffic-measurements`, distincts des tirets de `segments-load`) et **Événements routiers (DIR)** (`traffic-events`).
+- Les couleurs respectent les modes clair/sombre et la palette daltonisme (`cvd`) ; les mesures `STALE` sont visuellement atténuées et étiquetées « Périmé », et toute valeur absente reste « – ».
+- Les fiches `SegmentDetail` et `TrafficEventDetail` s’ouvrent au clic sur la carte ; le bouton **Sources** ouvre `TrafficSourcesPanel` avec les statuts par source et les taux de couverture séparés **non concédé (DIR)** vs **concédé (SCA)**. En démonstration, `demoTraffic.ts` alimente ces vues avec la mention explicite « simulé ».
