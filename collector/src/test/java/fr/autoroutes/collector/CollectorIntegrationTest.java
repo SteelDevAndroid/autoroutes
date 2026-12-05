@@ -73,6 +73,8 @@ class CollectorIntegrationTest {
         registry.add("spring.kafka.bootstrap-servers", () -> System.getProperty("spring.embedded.kafka.brokers"));
         registry.add("collector.sources.dir-qtv.base-url", () -> SERVER.base("/QTV-DIR/").toString());
         registry.add("collector.sources.dir-events.base-url", () -> SERVER.base("/RRN/").toString());
+        registry.add("collector.sources.dir-events-dirif.base-url", () -> SERVER.base("/DIRIF/").toString());
+        registry.add("collector.sources.dir-traficolor.base-url", () -> SERVER.base("/TRAFICOLOR/").toString());
     }
 
     @AfterAll
@@ -99,10 +101,13 @@ class CollectorIntegrationTest {
         assertThat(poll("tra.traffic-sites", 10)).hasSize(10);
 
         var health = new HashMap<String, String>();
-        for (var r : poll("tra.traffic-source-health", 2)) {
+        for (var r : poll("tra.traffic-source-health", 4)) {
             health.put(r.key(), json.readTree(r.value()).get("status").asString());
         }
-        assertThat(health).containsEntry("dir-qtv", "ACTIVE").containsEntry("dir-events", "ERROR");
+        assertThat(health).containsEntry("dir-qtv", "ACTIVE")
+                .containsEntry("dir-events", "ERROR")
+                .containsEntry("dir-events-dirif", "DISABLED")
+                .containsEntry("dir-traficolor", "DISABLED");
 
         var http = HttpClient.newHttpClient();
         var readiness = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/actuator/health/readiness"))

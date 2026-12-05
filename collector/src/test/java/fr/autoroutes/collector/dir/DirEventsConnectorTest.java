@@ -160,6 +160,23 @@ class DirEventsConnectorTest {
         assertThat(result.events()).extracting(e -> e.id()).contains("dir-events:261204-001158");
     }
 
+    @Test
+    void unDescripteurDirifPrefixeEvenementsEtTombstonesAvecSonIdentifiant() throws Exception {
+        var dirifConnector = new DirEventsConnector(
+                new ConditionalFetcher(Duration.ofSeconds(2), Duration.ofSeconds(5)),
+                DirSources.eventsDirif(server.base(RRN)), server.base(RRN), Duration.ofHours(1), 120, 1, Map::of);
+
+        var initial = dirifConnector.fetch(at("2026-12-04T12:10:00Z"));
+        initial.acknowledge().run();
+        assertThat(initial.events()).extracting(e -> e.id()).contains("dir-events-dirif:261204-001158")
+                .allSatisfy(id -> assertThat(id).startsWith("dir-events-dirif:"));
+
+        server.serve(RRN + "index.txt", "3714681\n", null, null);
+        server.serve(RRN + "3714681.xml", UNIT_ENDED, null, null);
+        var closed = dirifConnector.fetch(at("2026-12-04T12:11:00Z"));
+        assertThat(closed.removedEventIds()).containsExactly("dir-events-dirif:261204-001158");
+    }
+
     private DirEventsConnector connector(int backfill) {
         return connector(backfill, Map::of);
     }

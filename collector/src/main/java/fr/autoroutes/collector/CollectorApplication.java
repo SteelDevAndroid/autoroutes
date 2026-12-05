@@ -3,6 +3,7 @@ package fr.autoroutes.collector;
 import fr.autoroutes.collector.dir.DirEventsConnector;
 import fr.autoroutes.collector.dir.DirQtvConnector;
 import fr.autoroutes.collector.dir.DirSources;
+import fr.autoroutes.collector.dir.DirTraficolorConnector;
 import fr.autoroutes.collector.dir.InitialKnownEventsLoader;
 import fr.autoroutes.collector.http.ConditionalFetcher;
 import fr.autoroutes.collector.publish.TopicNames;
@@ -68,6 +69,24 @@ public class CollectorApplication {
                     events.checkInterval(), properties.failure(), clock, events.staleAfter(), meters));
         } else {
             disabled.add(DirSources.events(events.baseUrl()));
+        }
+        var dirif = properties.sources().dirEventsDirif();
+        if (dirif.enabled()) {
+            var knownLoader = new InitialKnownEventsLoader(kafkaProperties, topics.events(), DirSources.EVENTS_DIRIF,
+                    json);
+            runners.add(new SourceRunner(new DirEventsConnector(fetcher, DirSources.eventsDirif(dirif.baseUrl()),
+                    dirif.baseUrl(), dirif.snapshotInterval(), dirif.maxFilesPerPass(), dirif.startupBackfill(),
+                    knownLoader::load), publisher, dirif.checkInterval(), properties.failure(), clock,
+                    dirif.staleAfter(), meters));
+        } else {
+            disabled.add(DirSources.eventsDirif(dirif.baseUrl()));
+        }
+        var traficolor = properties.sources().dirTraficolor();
+        if (traficolor.enabled()) {
+            runners.add(new SourceRunner(new DirTraficolorConnector(fetcher, traficolor.baseUrl(), traficolor.period()),
+                    publisher, traficolor.checkInterval(), properties.failure(), clock, traficolor.staleAfter(), meters));
+        } else {
+            disabled.add(DirSources.traficolor(traficolor.baseUrl(), traficolor.period()));
         }
         return new CollectionScheduler(runners, disabled, publisher, meters);
     }

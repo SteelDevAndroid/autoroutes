@@ -53,13 +53,20 @@ public class DirEventsConnector implements TrafficSourceConnector {
 
     public DirEventsConnector(ConditionalFetcher fetcher, URI baseUrl, Duration snapshotInterval, int maxFilesPerPass,
                               int startupBackfill, Supplier<Map<String, Instant>> initialKnownLoader) {
+        this(fetcher, DirSources.events(baseUrl), baseUrl, snapshotInterval, maxFilesPerPass, startupBackfill,
+                initialKnownLoader);
+    }
+
+    public DirEventsConnector(ConditionalFetcher fetcher, SourceDescriptor descriptor, URI baseUrl,
+                              Duration snapshotInterval, int maxFilesPerPass, int startupBackfill,
+                              Supplier<Map<String, Instant>> initialKnownLoader) {
         this.fetcher = fetcher;
         this.baseUrl = baseUrl;
         this.snapshotInterval = snapshotInterval;
         this.maxFilesPerPass = maxFilesPerPass;
         this.startupBackfill = startupBackfill;
         this.initialKnownLoader = initialKnownLoader;
-        this.descriptor = DirSources.events(baseUrl);
+        this.descriptor = descriptor;
     }
 
     @Override

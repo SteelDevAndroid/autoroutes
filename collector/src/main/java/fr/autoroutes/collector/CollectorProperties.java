@@ -35,7 +35,10 @@ public record CollectorProperties(
                           @DefaultValue("5") int maxConsecutive, @DefaultValue("15m") Duration suspension) {
     }
 
-    public record Sources(@DefaultValue DirQtv dirQtv, @DefaultValue DirEvents dirEvents) {
+    public record Sources(@DefaultValue DirQtv dirQtv,
+                          @DefaultValue DirEvents dirEvents,
+                          @DefaultValue DirEventsDirif dirEventsDirif,
+                          @DefaultValue DirTraficolor dirTraficolor) {
     }
 
     /**
@@ -65,5 +68,31 @@ public record CollectorProperties(
             @DefaultValue("120") int maxFilesPerPass,
             @DefaultValue("90") int startupBackfill,
             @DefaultValue("2h") Duration staleAfter) {
+    }
+
+    /**
+     * Événementiel DIR Île-de-France (désactivé par défaut).
+     */
+    public record DirEventsDirif(
+            @DefaultValue("false") boolean enabled,
+            @DefaultValue("https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/Evenementiel-DIR/grt/DIRIF/") URI baseUrl,
+            @DefaultValue("60s") Duration checkInterval,
+            @DefaultValue("1h") Duration snapshotInterval,
+            @DefaultValue("120") int maxFilesPerPass,
+            @DefaultValue("90") int startupBackfill,
+            @DefaultValue("2h") Duration staleAfter) {
+    }
+
+    /**
+     * Traficolor DIR : états de trafic par agglomération (Lyon par défaut, désactivé par défaut).
+     *
+     * @param period période nominale des états publiés, utilisée lors de la normalisation
+     */
+    public record DirTraficolor(
+            @DefaultValue("false") boolean enabled,
+            @DefaultValue("https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/TRAFICOLOR-DIR/Lyon/") URI baseUrl,
+            @DefaultValue("60s") Duration checkInterval,
+            @DefaultValue("60s") Duration period,
+            @DefaultValue("30m") Duration staleAfter) {
     }
 }
