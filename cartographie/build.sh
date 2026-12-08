@@ -23,9 +23,11 @@ OSM_REGIONS=${OSM_REGIONS:-alsace aquitaine auvergne basse_normandie bourgogne b
 REGION_JOBS=${REGION_JOBS:-8}
 # Polices et sprites : GitHub Pages du dépôt protomaps/basemaps-assets (aucun accès à l'API GitHub requis).
 ASSETS_BASE_URL=${ASSETS_BASE_URL:-https://protomaps.github.io/basemaps-assets}
+# Options curl partagées : --retry-all-errors couvre notamment les erreurs de connexion transitoires (exit 7).
+CURL_RETRY=(--retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 15)
 
 if [ "$PROTOMAPS_BUILD" = "latest" ] || [ -z "$PROTOMAPS_BUILD" ]; then
-  PROTOMAPS_BUILD=$(curl -fsS --retry 3 "$PROTOMAPS_BUILDS_URL" \
+  PROTOMAPS_BUILD=$(curl -fsS "${CURL_RETRY[@]}" "$PROTOMAPS_BUILDS_URL" \
     | python3 -c 'import json, sys; print(max(b["key"] for b in json.load(sys.stdin) if b["key"].endswith(".pmtiles"))[:-len(".pmtiles")])')
 fi
 case "$PROTOMAPS_BUILD" in
@@ -36,8 +38,19 @@ esac
 mkdir -p "$OUT/tiles" "$OUT/basemaps-assets" "$OUT/graph" "$WORK"
 
 echo "== 1/4 Fond de carte : extrait France du build Protomaps $PROTOMAPS_BUILD (z0–$BASEMAP_MAXZOOM)"
-pmtiles extract "https://build.protomaps.com/$PROTOMAPS_BUILD.pmtiles" "$OUT/tiles/france.pmtiles" \
-  --bbox="$BBOX" --maxzoom="$BASEMAP_MAXZOOM"
+for attempt in 1 2 3; do
+  if pmtiles extract "https://build.protomaps.com/$PROTOMAPS_BUILD.pmtiles" "$OUT/tiles/france.pmtiles" \
+    --bbox="$BBOX" --maxzoom="$BASEMAP_MAXZOOM"; then
+    break
+  fi
+  if [ "$attempt" -eq 3 ]; then
+    echo "Échec de pmtiles extract après 3 tentatives" >&2
+    exit 1
+  fi
+  rm -f "$OUT/tiles/france.pmtiles"
+  echo "Nouvelle tentative pmtiles extract ($attempt/3) dans 5 s..." >&2
+  sleep 5
+done
 
 echo "== 2/4 Polices et sprites auto-hébergés"
 rm -rf "$OUT/basemaps-assets/fonts" "$OUT/basemaps-assets/sprites"
@@ -48,12 +61,12 @@ for font in "Noto Sans Regular" "Noto Sans Medium" "Noto Sans Italic"; do
   encoded=${font// /%20}
   # 256 plages de 256 glyphes (0-255 … 65280-65535), téléchargées en parallèle (l'expansion se fait dans le sous-shell de xargs).
   # shellcheck disable=SC2016
-  seq 0 256 65280 | xargs -P 16 -I{} sh -c \
-    'curl -fsS --retry 3 -o "$1/fonts/$2/$3-$(($3 + 255)).pbf" "$4/fonts/$5/$3-$(($3 + 255)).pbf"' _ "$OUT/basemaps-assets" "$font" {} "$ASSETS_BASE_URL" "$encoded"
+  seq 0 256 65280 | xargs -P 8 -I{} sh -c \
+    'curl -fsS --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 15 -o "$1/fonts/$2/$3-$(($3 + 255)).pbf" "$4/fonts/$5/$3-$(($3 + 255)).pbf"' _ "$OUT/basemaps-assets" "$font" {} "$ASSETS_BASE_URL" "$encoded"
 done
 for sprite in dark dark@2x light light@2x; do
   for ext in json png; do
-    curl -fsS --retry 3 -o "$OUT/basemaps-assets/sprites/v4/$sprite.$ext" "$ASSETS_BASE_URL/sprites/v4/$sprite.$ext"
+    curl -fsS "${CURL_RETRY[@]}" -o "$OUT/basemaps-assets/sprites/v4/$sprite.$ext" "$ASSETS_BASE_URL/sprites/v4/$sprite.$ext"
   done
 done
 
@@ -63,7 +76,7 @@ if [ "$OSM_MODE" = "regions" ]; then
   fetch_region() {
     region=$1
     [ -s "$WORK/regions/$region.motorways.osm.pbf" ] && return 0
-    until curl -fsS -C - -o "$WORK/regions/$region.osm.pbf" "$OSM_REGIONS_URL/$region.osm.pbf"; do sleep 3; done
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 20 -C - -o "$WORK/regions/$region.osm.pbf" "$OSM_REGIONS_URL/$region.osm.pbf"
     osmium tags-filter "$WORK/regions/$region.osm.pbf" w/highway=motorway,motorway_link -o "$WORK/regions/$region.motorways.osm.pbf" --overwrite
     rm -f "$WORK/regions/$region.osm.pbf"
     echo "  $region : ok"
@@ -80,7 +93,7 @@ if [ "$OSM_MODE" = "regions" ]; then
   done
   MOTORWAYS_INPUT="$WORK/export"
 else
-  curl -fsSL -z "$WORK/france.osm.pbf" -o "$WORK/france.osm.pbf" "$GEOFABRIK_URL"
+  curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 20 -z "$WORK/france.osm.pbf" -o "$WORK/france.osm.pbf" "$GEOFABRIK_URL"
   osmium tags-filter "$WORK/france.osm.pbf" w/highway=motorway,motorway_link -o "$WORK/motorways.osm.pbf" --overwrite
   osmium export "$WORK/motorways.osm.pbf" -f geojsonseq -a type,id --geometry-types=linestring \
     -o "$WORK/motorways.geojsonseq" --overwrite
@@ -95,10 +108,10 @@ if [ "${RRN_MANAGERS:-auto}" != "none" ]; then
   RRN_ZIP="$WORK/rrn-managers.zip"
   RRN_URL="${RRN_MANAGERS_URL:-}"
   if [ -z "$RRN_URL" ]; then
-    RRN_URL=$(curl -fsSL --retry 2 "https://www.data.gouv.fr/api/1/datasets/gestionnaires-du-reseau-routier-national/" \
+    RRN_URL=$(curl -fsSL --retry 3 --retry-all-errors --retry-delay 2 --connect-timeout 15 --max-time 60 "https://www.data.gouv.fr/api/1/datasets/gestionnaires-du-reseau-routier-national/" \
       | python3 -c 'import json,sys; r=json.load(sys.stdin)["resources"]; eligible=[x for x in r if x.get("format","").lower()=="zip" and "gestionnaires" in x.get("title","").lower() and ("metropole" in x.get("title","").lower() or "2025_shp" in x.get("title","").lower())]; eligible.sort(key=lambda x: ("metropole" in x.get("title","").lower(), x.get("title","")),reverse=True); print(eligible[0].get("url","") if eligible else "")' ) || true
   fi
-  if [ -n "$RRN_URL" ] && curl -fsSL --retry 3 "$RRN_URL" -o "$RRN_ZIP"; then
+  if [ -n "$RRN_URL" ] && curl -fsSL --retry 3 --retry-all-errors --retry-delay 2 --connect-timeout 15 --max-time 60 "$RRN_URL" -o "$RRN_ZIP"; then
     if ogr2ogr -overwrite -f GeoJSON -t_srs EPSG:4326 "$WORK/rrn-managers.geojson" "/vsizip/$RRN_ZIP"; then
       OFFICIAL_GEOJSON="$WORK/rrn-managers.geojson"
       RRN_SOURCE="$RRN_URL"
