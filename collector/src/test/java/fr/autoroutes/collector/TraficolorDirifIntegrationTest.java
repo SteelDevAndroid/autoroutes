@@ -110,13 +110,14 @@ class TraficolorDirifIntegrationTest {
         });
 
         var health = new HashMap<String, String>();
-        for (var r : poll("tra.traffic-source-health", 4)) {
+        for (var r : poll("tra.traffic-source-health", 5)) {
             health.put(r.key(), json.readTree(r.value()).get("status").asString());
         }
         assertThat(health).containsEntry("dir-qtv", "DISABLED")
                 .containsEntry("dir-events", "DISABLED")
                 .containsEntry("dir-events-dirif", "ACTIVE")
-                .containsEntry("dir-traficolor", "ACTIVE");
+                .containsEntry("dir-traficolor", "ACTIVE")
+                .containsEntry("google-directions", "DISABLED");
     }
 
     private List<ConsumerRecord<String, String>> poll(String topic, int atLeast) {

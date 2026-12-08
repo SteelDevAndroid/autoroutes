@@ -5,6 +5,9 @@ import fr.autoroutes.collector.dir.DirQtvConnector;
 import fr.autoroutes.collector.dir.DirSources;
 import fr.autoroutes.collector.dir.DirTraficolorConnector;
 import fr.autoroutes.collector.dir.InitialKnownEventsLoader;
+import fr.autoroutes.collector.google.GoogleDirectionsClient;
+import fr.autoroutes.collector.google.GoogleDirectionsConnector;
+import fr.autoroutes.collector.google.GoogleSources;
 import fr.autoroutes.collector.http.ConditionalFetcher;
 import fr.autoroutes.collector.publish.TopicNames;
 import fr.autoroutes.collector.publish.TrafficPublisher;
@@ -87,6 +90,17 @@ public class CollectorApplication {
                     publisher, traficolor.checkInterval(), properties.failure(), clock, traficolor.staleAfter(), meters));
         } else {
             disabled.add(DirSources.traficolor(traficolor.baseUrl(), traficolor.period()));
+        }
+        var google = properties.sources().googleDirections();
+        if (google.enabled()) {
+            var googleClient = new GoogleDirectionsClient(google.warmUrl(), google.directionsUrl(),
+                    properties.http().connectTimeout(), properties.http().readTimeout(),
+                    properties.http().maxResponseBytes(), json);
+            runners.add(new SourceRunner(new GoogleDirectionsConnector(googleClient, google.directionsUrl(),
+                    google.checkInterval(), google.requestDelay(), json), publisher, google.checkInterval(),
+                    properties.failure(), clock, google.staleAfter(), meters));
+        } else {
+            disabled.add(GoogleSources.directions(google.directionsUrl(), google.checkInterval()));
         }
         return new CollectionScheduler(runners, disabled, publisher, meters);
     }

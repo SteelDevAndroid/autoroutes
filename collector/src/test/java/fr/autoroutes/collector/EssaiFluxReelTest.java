@@ -35,7 +35,11 @@ class EssaiFluxReelTest {
                     Duration.ofSeconds(60), Duration.ofHours(1), 120, 10, Duration.ofHours(2)),
             new CollectorProperties.DirTraficolor(false,
                     URI.create("https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/TRAFICOLOR-DIR/Lyon/"),
-                    Duration.ofSeconds(60), Duration.ofSeconds(60), Duration.ofMinutes(30)));
+                    Duration.ofSeconds(60), Duration.ofSeconds(60), Duration.ofMinutes(30)),
+            new CollectorProperties.GoogleDirections(false,
+                    URI.create("https://www.google.com/maps?hl=en&gl=us"),
+                    URI.create("https://www.google.com/maps/preview/directions?authuser=0&hl=en&gl=us"),
+                    Duration.ofMinutes(5), Duration.ofMillis(1500), Duration.ofMinutes(30)));
 
     private final ConditionalFetcher fetcher = new ConditionalFetcher(Duration.ofSeconds(10), Duration.ofSeconds(60));
     private final FetchContext context = new FetchContext(Clock.systemUTC());
