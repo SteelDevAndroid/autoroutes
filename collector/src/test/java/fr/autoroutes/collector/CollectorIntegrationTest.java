@@ -22,6 +22,7 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -65,6 +66,9 @@ class CollectorIntegrationTest {
     @Autowired
     JsonMapper json;
 
+    @Autowired
+    KafkaProperties kafkaProperties;
+
     @LocalServerPort
     int port;
 
@@ -84,6 +88,9 @@ class CollectorIntegrationTest {
 
     @Test
     void lesMesuresArriventDansKafkaEtLaSourceEnPanneEstSignalee() throws Exception {
+        assertThat(kafkaProperties.getProducer().getProperties().get("compression.type"))
+                .as("compression pure JVM requise pour /tmp noexec dans les conteneurs durcis")
+                .isEqualTo("gzip");
         var measurements = poll("tra.traffic-measurements", 12);
         assertThat(measurements).hasSize(12);
         var first = measurements.stream().filter(r -> r.key().equals("MUM76.h1")).findFirst().orElseThrow();
