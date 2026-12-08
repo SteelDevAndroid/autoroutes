@@ -15,7 +15,8 @@ spring:
       properties:
         enable.idempotence: true
         linger.ms: 20
-        compression.type: zstd
+        # Codec pur JVM (java.util.zip) : pas de bibliothèque native JNI extraite dans /tmp (monté en noexec sur les conteneurs durcis).
+        compression.type: gzip
         max.block.ms: 10000
         request.timeout.ms: 15000
         delivery.timeout.ms: 45000
