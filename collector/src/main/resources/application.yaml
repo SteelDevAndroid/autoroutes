@@ -51,3 +51,7 @@ collector:
     dir-traficolor:
       enabled: ${TRAFFIC_DIR_TRAFICOLOR_ENABLED:false}
       base-url: ${TRAFFIC_DIR_TRAFICOLOR_URL:https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/TRAFICOLOR-DIR/Lyon/}
+    google-directions:
+      enabled: ${TRAFFIC_GOOGLE_DIRECTIONS_ENABLED:false}
+      check-interval: ${TRAFFIC_GOOGLE_DIRECTIONS_INTERVAL:5m}
+      request-delay: ${TRAFFIC_GOOGLE_DIRECTIONS_DELAY:1500ms}

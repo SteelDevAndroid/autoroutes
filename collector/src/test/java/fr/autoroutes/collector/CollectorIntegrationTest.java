@@ -101,13 +101,14 @@ class CollectorIntegrationTest {
         assertThat(poll("tra.traffic-sites", 10)).hasSize(10);
 
         var health = new HashMap<String, String>();
-        for (var r : poll("tra.traffic-source-health", 4)) {
+        for (var r : poll("tra.traffic-source-health", 5)) {
             health.put(r.key(), json.readTree(r.value()).get("status").asString());
         }
         assertThat(health).containsEntry("dir-qtv", "ACTIVE")
                 .containsEntry("dir-events", "ERROR")
                 .containsEntry("dir-events-dirif", "DISABLED")
-                .containsEntry("dir-traficolor", "DISABLED");
+                .containsEntry("dir-traficolor", "DISABLED")
+                .containsEntry("google-directions", "DISABLED");
 
         var http = HttpClient.newHttpClient();
         var readiness = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/actuator/health/readiness"))

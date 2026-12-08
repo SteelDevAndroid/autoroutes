@@ -38,7 +38,8 @@ public record CollectorProperties(
     public record Sources(@DefaultValue DirQtv dirQtv,
                           @DefaultValue DirEvents dirEvents,
                           @DefaultValue DirEventsDirif dirEventsDirif,
-                          @DefaultValue DirTraficolor dirTraficolor) {
+                          @DefaultValue DirTraficolor dirTraficolor,
+                          @DefaultValue GoogleDirections googleDirections) {
     }
 
     /**
@@ -93,6 +94,20 @@ public record CollectorProperties(
             @DefaultValue("https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/TRAFICOLOR-DIR/Lyon/") URI baseUrl,
             @DefaultValue("60s") Duration checkInterval,
             @DefaultValue("60s") Duration period,
+            @DefaultValue("30m") Duration staleAfter) {
+    }
+
+    /**
+     * Source expérimentale Google Maps ({@code /maps/preview/directions}, réseau concédé), désactivée par défaut.
+     *
+     * @param requestDelay délai de courtoisie entre deux corridors consécutifs
+     */
+    public record GoogleDirections(
+            @DefaultValue("false") boolean enabled,
+            @DefaultValue("https://www.google.com/maps?hl=en&gl=us") URI warmUrl,
+            @DefaultValue("https://www.google.com/maps/preview/directions?authuser=0&hl=en&gl=us") URI directionsUrl,
+            @DefaultValue("5m") Duration checkInterval,
+            @DefaultValue("1500ms") Duration requestDelay,
             @DefaultValue("30m") Duration staleAfter) {
     }
 }
