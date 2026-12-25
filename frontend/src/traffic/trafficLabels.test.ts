@@ -35,6 +35,10 @@ describe('trafficLabels', () => {
   it('translates event types, categories, severities, and source statuses', () => {
     expect(eventTypeLabel('ACCIDENT')).toBe('Accident');
     expect(eventCategory('ACCIDENT')).toBe('accident');
+    // Forme réellement publiée par le collecteur (EventType).
+    expect(eventTypeLabel('MaintenanceWorks')).toBe('Chantier / entretien');
+    expect(eventTypeLabel('GeneralInstructionOrMessageToRoadUsers')).toBe('Message aux usagers');
+    expect(eventCategory('MaintenanceWorks')).toBe('works');
     expect(eventCategory('MAINTENANCE_WORKS')).toBe('works');
     expect(severityLabel('high')).toBe('Élevée');
     expect(sourceStatusLabel('UNAVAILABLE')).toContain('identifiants absents');

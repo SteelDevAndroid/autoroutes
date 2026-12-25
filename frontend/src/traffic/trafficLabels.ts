@@ -49,11 +49,15 @@ const EVENT_TYPE_LABELS: Readonly<Record<string, string>> = {
   OTHER: 'Événement routier',
 };
 
+/** Le collecteur publie les noms de classes DATEX II (« MaintenanceWorks ») ; les libellés sont indexés en MAINTENANCE_WORKS. */
+const eventTypeKey = (type: string): string => type.replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase();
+
 export function eventTypeLabel(type: string): string {
-  return EVENT_TYPE_LABELS[type] ?? 'Événement routier';
+  return EVENT_TYPE_LABELS[eventTypeKey(type)] ?? 'Événement routier';
 }
 
-export function eventCategory(type: string): TrafficEventCategory {
+export function eventCategory(datexType: string): TrafficEventCategory {
+  const type = eventTypeKey(datexType);
   if (type === 'ACCIDENT') return 'accident';
   if (type === 'ABNORMAL_TRAFFIC') return 'congestion';
   if (type === 'MAINTENANCE_WORKS' || type === 'CONSTRUCTION_WORKS') return 'works';
