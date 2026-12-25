@@ -162,11 +162,11 @@ le backend) : voir [rattachement-trafic.md](../rattachement-trafic.md).
   `PartitionManager`. Rétentions : **D** à valider.
 - Pas de PostGIS : le rattachement station → tronçon est calculé hors ligne (étape 4) et chargé comme table ; les
   requêtes par zone filtrent sur une emprise en latitude/longitude, suffisante pour ≈ 1 400 sites (**H**).
-- Fraîcheur calculée à la lecture, seuils par source rapportés à la période : temps réel ≤ période + 2 min, récent
-  ≤ 2 périodes, dégradé ≤ 5 périodes, périmé au-delà. Vocabulaire partagé avec `FreshnessPolicy`, qui n'est pas
-  modifiée. **F** Le délai de publication est déjà ≈ 5 min 40 s : une mesure QTV arrive « temps réel » avec ≈ 2 min
-  de marge seulement. **H** Le seuil « temps réel » devra peut-être être période + 6 min ; à trancher sur les relevés
-  de l'étape 3.
+- Fraîcheur calculée à la lecture, seuils par source rapportés à la période : temps réel ≤ 2 périodes + 2 min,
+  récent ≤ 3 périodes + 2 min, dégradé ≤ 5 périodes, périmé au-delà. Vocabulaire partagé avec `FreshnessPolicy`, qui n'est pas
+  modifiée. **F** Le délai de publication est déjà ≈ 5 min 40 s : une mesure QTV approche 13 min avant que la
+  suivante soit collectée. *(Révisé après l'audit du 25 décembre 2026 : avec les premiers seuils, période + 2 min et
+  2 périodes, elle passait « dégradée » en fin de cycle et la couverture tombait à 0 % sur une source saine.)*
 - API `/api/v1/traffic/` : `measurements`, `segments/{id}`, `events`, `sources`, `coverage`, `history`, comme le prompt.
 - SSE : nouveaux `type` dans `StreamMessage` (`traffic-delta`, `traffic-event`, `traffic-source`), même époque et
   même séquence que les deltas de péage, pour garder une seule détection de trou côté client. Deltas seulement.

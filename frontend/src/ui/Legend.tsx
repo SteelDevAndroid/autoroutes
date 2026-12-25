@@ -64,7 +64,7 @@ export function LegendContent({ location = 'panel' }: { readonly location?: 'pan
       )}
       {rows.includes('traffic-events') && (
         <div className="legend-row">
-          <span className="swatch" style={{ background: theme.trafficEventHigh }} /> Événements routiers DIR (gravité forte / moyenne / faible)
+          <span className="swatch" style={{ background: theme.trafficEventHigh }} /> Événements routiers DIR (gravité forte / moyenne / faible ; prévus en transparence)
         </div>
       )}
     </>

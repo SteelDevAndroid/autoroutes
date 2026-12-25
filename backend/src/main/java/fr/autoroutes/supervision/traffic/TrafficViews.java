@@ -1,6 +1,7 @@
 package fr.autoroutes.supervision.traffic;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -76,6 +77,22 @@ final class TrafficViews {
             Instant nextAttemptAt,
             int lastRecordCount,
             Long lastLatencyMs) {
+
+        /**
+         * Le collecteur publie sa santé à chaque passage et annonce le suivant. Passé ce rendez-vous et la marge, il est
+         * arrêté ou coupé de Kafka : son dernier statut ne vaut plus et la source devient {@code STALE}. Une source
+         * désactivée n'est annoncée qu'au démarrage, son silence est normal.
+         */
+        SourceView staleIfSilent(Instant now, Duration grace) {
+            var expectedAt = nextAttemptAt != null ? nextAttemptAt : lastAttemptAt;
+            if ("DISABLED".equals(status) || expectedAt == null || !now.isAfter(expectedAt.plus(grace))) {
+                return this;
+            }
+            return new SourceView(id, provider, url, licence, attribution, formatVersion, network,
+                    publicationPeriodSeconds, retentionAllowedSeconds, "STALE", lastAttemptAt, lastSuccessAt, lastDataAt,
+                    lastObservedAt, lastErrorAt, lastError, consecutiveFailures, nextAttemptAt, lastRecordCount,
+                    lastLatencyMs);
+        }
     }
 
     record NetworkCoverage(

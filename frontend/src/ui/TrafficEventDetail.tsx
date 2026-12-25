@@ -1,10 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { config } from '../config';
 import { eventTypeLabel, severityLabel } from '../traffic/trafficLabels';
+import { eventState } from '../traffic/trafficEvents';
+import type { EventPhase } from '../traffic/trafficEvents';
 import { useTrafficStore } from '../traffic/trafficStore';
-import { formatTime } from './format';
+import { formatDateTime } from './format';
 import { Icon } from './Icon';
 import { GlassPanel } from './Spatial';
+
+const PHASE_LABELS: Record<EventPhase, string> = { planned: 'Prévu', active: 'En cours', ended: 'Terminé' };
 
 /** Fiche d'événement routier DIR (chantier, accident, bouchon, coupure). */
 export function TrafficEventDetail() {
@@ -22,7 +26,7 @@ export function TrafficEventDetail() {
     return null;
   }
 
-  const record = event.records[0];
+  const { phase, record } = eventState(event);
   const descriptions = event.records.flatMap((r) => r.descriptions ?? []);
 
   return (
@@ -44,9 +48,10 @@ export function TrafficEventDetail() {
       </header>
 
       <dl className="traffic-source-meta">
+        <dt>État</dt><dd>{PHASE_LABELS[phase]}</dd>
         <dt>Gravité</dt><dd>{severityLabel(event.severity)}</dd>
-        <dt>Début</dt><dd>{record?.startedAt !== null && record?.startedAt !== undefined ? formatTime(Date.parse(record.startedAt)) : '–'}</dd>
-        <dt>Fin prévue</dt><dd>{record?.expectedEndAt !== null && record?.expectedEndAt !== undefined ? formatTime(Date.parse(record.expectedEndAt)) : '–'}</dd>
+        <dt>Début</dt><dd>{formatDateTime(record?.startedAt)}</dd>
+        <dt>Fin prévue</dt><dd>{formatDateTime(record?.expectedEndAt)}</dd>
         <dt>Source</dt><dd>Bison Futé – DIR · Licence Ouverte 2.0</dd>
       </dl>
 

@@ -1,8 +1,9 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildDemoCoverage, buildDemoMeasurements, buildDemoSources } from '../demo/demoTraffic';
+import { buildDemoCoverage, buildDemoEvents, buildDemoMeasurements, buildDemoSources } from '../demo/demoTraffic';
 import { useTrafficStore } from '../traffic/trafficStore';
 import { SegmentDetail } from './SegmentDetail';
+import { TrafficEventDetail } from './TrafficEventDetail';
 import { TrafficSourcesPanel } from './TrafficSourcesPanel';
 
 beforeEach(() => {
@@ -27,6 +28,20 @@ describe('TrafficSourcesPanel', () => {
     expect(screen.getByText('Réseau concédé (SCA)')).toBeTruthy();
     expect(screen.getByText('0 %')).toBeTruthy();
     expect(screen.getByText(/Non accessible \(identifiants absents\)/)).toBeTruthy();
+  });
+});
+
+describe('TrafficEventDetail', () => {
+  it('shows a planned event as such, with the day and not only the time', () => {
+    const [demo] = buildDemoEvents();
+    if (demo === undefined) throw new Error('expected a demo event');
+    const planned = { ...demo, records: demo.records.map((r) => ({ ...r, startedAt: '2099-01-05T20:00:00Z', expectedEndAt: '2099-01-06T04:00:00Z' })) };
+    useTrafficStore.setState({ events: [planned], selectedEventId: planned.id });
+
+    render(<TrafficEventDetail />);
+
+    expect(screen.getByText('Prévu')).toBeTruthy();
+    expect(screen.getByText(/05\/01\/2099/)).toBeTruthy();
   });
 });
 

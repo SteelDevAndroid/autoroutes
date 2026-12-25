@@ -104,6 +104,7 @@ public record SupervisionProperties(
             @DefaultValue("30d") Duration measurementRetention,
             @DefaultValue("730d") Duration hourRetention,
             @DefaultValue("PT6M") Duration defaultPeriod,
-            @DefaultValue("PT2M") Duration realtimeMargin) {
+            @DefaultValue("PT2M") Duration realtimeMargin,
+            @DefaultValue("PT5M") Duration sourceSilentAfter) {
     }
 }

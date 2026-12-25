@@ -82,7 +82,7 @@ Avec la supervision (Prometheus, Alertmanager et Grafana) : mettre `COMPOSE_PROF
 | Profil | Services | Usage |
 |---|---|---|
 | `full` | `simulator`, `kafka`, `kafka-init`, `postgres`, `backend`, `frontend-live` | Pile applicative complète. Les événements sont **simulés** (marqués `simulated: true`) |
-| `monitoring` | `prometheus`, `alertmanager`, `grafana` | Métriques, 17 alertes acheminées, tableaux de bord (`supervision-gares` et `collecteur-trafic` ; découverte DNS automatique de `collector:8082` quand le profil `traffic` est actif). À combiner avec `full` |
+| `monitoring` | `prometheus`, `alertmanager`, `grafana` | Métriques, 18 alertes acheminées, tableaux de bord (`supervision-gares` et `collecteur-trafic` ; découverte DNS automatique de `collector:8082` quand le profil `traffic` est actif). À combiner avec `full` |
 | `auth` | `keycloak` | Keycloak (OIDC) de développement, royaume `supervision` importé. Avec `SUPERVISION_PROFILE=auth`, la connexion devient obligatoire pour le backend. À combiner avec `full` |
 | `traffic` | `collector` | Trafic routier **réel** : flux ouverts Bison Futé – DIR (réseau non concédé) vers Kafka, topics préfixés `tra.` ([sources](sources-trafic.md), [ADR](adr/0001-trafic-multi-sources.md)). Demande un accès à Internet ; à combiner avec `full`. Activé par `.env.example` |
 | `mcp` | `mcp-anomalies` | Serveur MCP : un agent déclare les anomalies des gares (`docs/mcp-anomalies.md`). À combiner avec `full` (Kafka), et avec `auth` + `MCP_SECURITY_ENABLED=true` pour exiger un jeton |
@@ -146,7 +146,7 @@ porte le réseau, sinon Docker refuse de le supprimer.
 | `TRAFFIC_DIR_QTV_ENABLED`, `TRAFFIC_DIR_EVENTS_ENABLED` | Sources de trafic QTV-DIR (vitesses, débits) et Événementiel DIR. `false` : aucune requête vers la source, annoncée `DISABLED` | `true` |
 | `TRAFFIC_DIR_EVENTS_DIRIF_ENABLED`, `TRAFFIC_DIR_TRAFICOLOR_ENABLED` | Sources DIR optionnelles (Événementiel DIR Île-de-France et Traficolor DIR). `false` : aucune requête vers la source, annoncée `DISABLED` | `false` |
 | `TRAFFIC_DIR_EVENTS_DIRIF_URL` | URL du répertoire Événementiel DIR Île-de-France lorsque `TRAFFIC_DIR_EVENTS_DIRIF_ENABLED=true` | `…/Evenementiel-DIR/grt/DIRIF/` |
-| `TRAFFIC_DIR_TRAFICOLOR_URL` | URL de l'agglomération Traficolor DIR lorsque `TRAFFIC_DIR_TRAFICOLOR_ENABLED=true` (ex. `…/TRAFICOLOR-DIR/Lyon/`) | `…/Lyon/` |
+| `TRAFFIC_DIR_TRAFICOLOR_URL` | URL de l'agglomération Traficolor DIR lorsque `TRAFFIC_DIR_TRAFICOLOR_ENABLED=true` (ex. `…/TRAFICOLOR-DIR/TraficLyon/`) | `…/TraficLyon/` |
 | `TRAFFIC_MIN_CONFIDENCE` | Seuil minimal de confiance du rattachement station → tronçon dans le backend | `0.7` |
 | `DB_POOL_SIZE` | Taille maximale du pool HikariCP du backend | `20` |
 | `SIMULATOR_SILENT_STATIONS`, `SIMULATOR_SILENT_AFTER` | Scénario de panne : gares logiques (`GL-…`, séparées par des virgules) qui cessent d'émettre après le délai donné (`90s`), y compris comme entrée d'un trajet. Elles passent ensuite `STALE` dans `etat_gare`. Une gare inconnue du référentiel fait refuser le démarrage | vide, `0s` |

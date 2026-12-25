@@ -226,6 +226,11 @@ jobs:
             -v "$PWD/observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
             -v "$PWD/observability/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro" \
             prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
+      - name: Tests des alertes (promtool)
+        run: |
+          docker run --rm --entrypoint promtool \
+            -v "$PWD/observability/prometheus:/rules:ro" \
+            prom/prometheus:v3.5.0 test rules /rules/alerts.test.yml
       - name: Configuration Alertmanager (amtool)
         run: |
           docker run --rm --entrypoint amtool \

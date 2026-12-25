@@ -6,7 +6,7 @@
 #
 # Profils (combinables : docker compose --profile full --profile monitoring up -d --build) :
 #   full        simulateur, Kafka (KRaft), PostgreSQL, backend, frontend de production (+ supervision recommandée)
-#   monitoring  Prometheus (métriques, 17 alertes) et Grafana (tableau de bord provisionné) ; à combiner avec « full »
+#   monitoring  Prometheus (métriques, 18 alertes) et Grafana (tableau de bord provisionné) ; à combiner avec « full »
 #   demo        frontend seul, flux SIMULÉ dans le navigateur, sans backend (port 8080 : exclusif avec « full »)
 #   infra       Kafka et PostgreSQL seuls, pour développer le backend en local
 #   auth        Keycloak (OIDC) ; avec SUPERVISION_PROFILE=auth dans .env, la connexion devient obligatoire
@@ -153,7 +153,7 @@ services:
       TRAFFIC_DIR_EVENTS_DIRIF_ENABLED: ${TRAFFIC_DIR_EVENTS_DIRIF_ENABLED:-false}
       TRAFFIC_DIR_EVENTS_DIRIF_URL: ${TRAFFIC_DIR_EVENTS_DIRIF_URL:-https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/Evenementiel-DIR/grt/DIRIF/}
       TRAFFIC_DIR_TRAFICOLOR_ENABLED: ${TRAFFIC_DIR_TRAFICOLOR_ENABLED:-false}
-      TRAFFIC_DIR_TRAFICOLOR_URL: ${TRAFFIC_DIR_TRAFICOLOR_URL:-https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/TRAFICOLOR-DIR/Lyon/}
+      TRAFFIC_DIR_TRAFICOLOR_URL: ${TRAFFIC_DIR_TRAFICOLOR_URL:-https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/TRAFICOLOR-DIR/TraficLyon/}
       TRAFFIC_GOOGLE_DIRECTIONS_ENABLED: ${TRAFFIC_GOOGLE_DIRECTIONS_ENABLED:-false}
       TRAFFIC_GOOGLE_DIRECTIONS_INTERVAL: ${TRAFFIC_GOOGLE_DIRECTIONS_INTERVAL:-5m}
       TRAFFIC_GOOGLE_DIRECTIONS_DELAY: ${TRAFFIC_GOOGLE_DIRECTIONS_DELAY:-1500ms}

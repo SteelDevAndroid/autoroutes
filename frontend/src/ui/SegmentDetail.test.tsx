@@ -43,7 +43,7 @@ describe('SegmentDetail (Traficolor)', () => {
         {
           id: 'dir-traficolor',
           provider: 'Bison Futé – DIR (Traficolor)',
-          url: 'https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/TRAFICOLOR-DIR/Lyon/',
+          url: 'https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/TRAFICOLOR-DIR/TraficLyon/',
           licence: 'Licence Ouverte 2.0',
           attribution: 'Bison Futé – DIR, Licence Ouverte 2.0',
           formatVersion: 'DATEX II 2.x',

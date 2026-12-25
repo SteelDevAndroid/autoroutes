@@ -128,6 +128,18 @@ groups:
 
   - name: supervision-trafic
     rules:
+      # Conteneur arrêté : la découverte DNS retire la cible et « up » disparaît au lieu de passer à 0. L'alerte ne vaut que
+      # si le collecteur a été vu dans les 6 h : sans le profil « traffic », son absence est normale.
+      - alert: CollecteurArrete
+        expr: |
+          up{job="collector"} == 0
+            or (absent(up{job="collector"}) and on() present_over_time(up{job="collector"}[6h]))
+        for: 3m
+        labels: { severity: warning }
+        annotations:
+          summary: Collecteur de trafic arrêté ou injoignable
+          description: Plus aucune source de trafic n'est collectée ; les alertes par source ne peuvent plus se déclencher. Après un arrêt volontaire, l'alerte s'éteint au bout de 6 h.
+
       - alert: CollecteurSourcePerimee
         expr: traffic_collector_source_status == 1
         for: 5m

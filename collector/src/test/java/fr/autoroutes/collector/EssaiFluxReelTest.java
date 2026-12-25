@@ -34,7 +34,7 @@ class EssaiFluxReelTest {
                     URI.create("https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/Evenementiel-DIR/grt/DIRIF/"),
                     Duration.ofSeconds(60), Duration.ofHours(1), 120, 10, Duration.ofHours(2)),
             new CollectorProperties.DirTraficolor(false,
-                    URI.create("https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/TRAFICOLOR-DIR/Lyon/"),
+                    URI.create("https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/TRAFICOLOR-DIR/TraficLyon/"),
                     Duration.ofSeconds(60), Duration.ofSeconds(60), Duration.ofMinutes(30)),
             new CollectorProperties.GoogleDirections(false,
                     URI.create("https://www.google.com/maps?hl=en&gl=us"),
