@@ -6,7 +6,10 @@ import java.util.Objects;
 
 /**
  * Seuils de fraîcheur rapportés à la période de publication de la source (ADR 0001, section 7) :
- * temps réel ≤ période + marge, récent ≤ 2 × période, dégradé ≤ 5 × période, périmé au-delà.
+ * temps réel ≤ 2 × période + marge, récent ≤ 3 × période + marge, dégradé ≤ 5 × période, périmé au-delà.
+ *
+ * <p>Deux périodes et non une : QTV-DIR publie une mesure près d'une période après son heure d'observation, et elle
+ * reste la plus récente disponible pendant une période de plus. Un seuil plus court déclasse une source saine.
  */
 final class TrafficFreshnessPolicy {
 
@@ -27,10 +30,10 @@ final class TrafficFreshnessPolicy {
             return TrafficFreshness.REALTIME;
         }
         var period = periodSeconds > 0 ? Duration.ofSeconds(periodSeconds) : defaultPeriod;
-        if (age.compareTo(period.plus(realtimeMargin)) <= 0) {
+        if (age.compareTo(period.multipliedBy(2).plus(realtimeMargin)) <= 0) {
             return TrafficFreshness.REALTIME;
         }
-        if (age.compareTo(period.multipliedBy(2)) <= 0) {
+        if (age.compareTo(period.multipliedBy(3).plus(realtimeMargin)) <= 0) {
             return TrafficFreshness.RECENT;
         }
         if (age.compareTo(period.multipliedBy(5)) <= 0) {

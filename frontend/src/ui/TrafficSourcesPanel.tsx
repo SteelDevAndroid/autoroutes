@@ -3,7 +3,7 @@ import { config } from '../config';
 import { sourceStatusLabel } from '../traffic/trafficLabels';
 import { useTrafficStore } from '../traffic/trafficStore';
 import type { NetworkCoverage, TrafficSource } from '../traffic/trafficTypes';
-import { formatCount, formatPercent, formatTime } from './format';
+import { formatCount, formatDateTime, formatPercent } from './format';
 import { Icon } from './Icon';
 import { GlassPanel } from './Spatial';
 import { COMPACT_QUERY } from './useCompact';
@@ -118,9 +118,9 @@ export function TrafficSourcesPanel() {
             <p className="note">{source.provider}{source.licence !== null ? ` · ${source.licence}` : ''}</p>
             <dl className="traffic-source-meta">
               <dt>Dernière collecte</dt>
-              <dd>{source.lastSuccessAt === null ? '–' : formatTime(Date.parse(source.lastSuccessAt))}</dd>
+              <dd>{formatDateTime(source.lastSuccessAt)}</dd>
               <dt>Prochaine collecte</dt>
-              <dd>{source.nextAttemptAt === null ? '–' : formatTime(Date.parse(source.nextAttemptAt))}</dd>
+              <dd>{formatDateTime(source.nextAttemptAt)}</dd>
               <dt>Enregistrements</dt>
               <dd>{formatCount(source.lastRecordCount)}</dd>
             </dl>

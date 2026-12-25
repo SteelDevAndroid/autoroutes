@@ -80,7 +80,9 @@ class TrafficService {
     }
 
     List<TrafficViews.SourceView> sources() {
-        return repository.findSources();
+        var now = clock.instant();
+        var grace = properties.traffic().sourceSilentAfter();
+        return repository.findSources().stream().map(source -> source.staleIfSilent(now, grace)).toList();
     }
 
     TrafficViews.CoverageView coverage() {

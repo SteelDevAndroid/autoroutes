@@ -18,6 +18,7 @@ import type { OdView } from '../od/odTypes';
 import type { Feature, FeatureCollection, LineString, Point } from 'geojson';
 import type { OdProperties } from './odGeometry';
 import { speedBucket } from '../traffic/trafficLabels';
+import { trafficEventFeatures } from '../traffic/trafficEvents';
 import type { TrafficEvent, TrafficMeasurement } from '../traffic/trafficTypes';
 import type { StationStore } from '../state/stationStore';
 import type { FlowKey, HoveredStation, LayerVisibility } from '../state/uiStore';
@@ -1009,20 +1010,7 @@ export class MapController {
   }
 
   private flushTrafficEvents(): void {
-    const features: Feature<Point>[] = [];
-    for (const event of this.latestTrafficEvents) {
-      const firstPoint = event.records.flatMap((r) => r.points ?? [])[0];
-      if (firstPoint === undefined) continue;
-      features.push({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [firstPoint.longitude, firstPoint.latitude] },
-        properties: {
-          id: event.id,
-          severity: (event.severity ?? 'medium').toLowerCase(),
-          type: event.records[0]?.type ?? 'OTHER',
-        },
-      });
-    }
+    const features = trafficEventFeatures(this.latestTrafficEvents, Date.now());
     const source = this.map.getSource<GeoJSONSource>(SOURCE.trafficEvents);
     if (source !== undefined) {
       source.setData({ type: 'FeatureCollection', features }).catch(reportError);

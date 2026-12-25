@@ -91,7 +91,7 @@ public record CollectorProperties(
      */
     public record DirTraficolor(
             @DefaultValue("false") boolean enabled,
-            @DefaultValue("https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/TRAFICOLOR-DIR/Lyon/") URI baseUrl,
+            @DefaultValue("https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/TRAFICOLOR-DIR/TraficLyon/") URI baseUrl,
             @DefaultValue("60s") Duration checkInterval,
             @DefaultValue("60s") Duration period,
             @DefaultValue("30m") Duration staleAfter) {

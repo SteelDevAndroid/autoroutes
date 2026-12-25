@@ -226,6 +226,11 @@ jobs:
             -v "$PWD/observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
             -v "$PWD/observability/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro" \
             prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
+      - name: Tests des alertes (promtool)
+        run: |
+          docker run --rm --entrypoint promtool \
+            -v "$PWD/observability/prometheus:/rules:ro" \
+            prom/prometheus:v3.5.0 test rules /rules/alerts.test.yml
       - name: Configuration Alertmanager (amtool)
         run: |
           docker run --rm --entrypoint amtool \
@@ -528,7 +533,7 @@ jobs:
           E2E_BASE_URL: http://localhost:8080
           MCP_URL: http://localhost:8090/mcp
         run: npx playwright test e2e/live.spec.ts e2e/agent.spec.ts
-      # Prometheus : cibles saines, 14 règles chargées ; Grafana : tableau de bord provisionné ; chaque panneau reçoit des données.
+      # Prometheus : cibles saines, 18 règles chargées ; Grafana : tableau de bord provisionné ; chaque panneau reçoit des données.
       - name: Supervision de bout en bout
         run: python3 scripts/verify_observability.py --timeout 300
       - name: Journaux des services

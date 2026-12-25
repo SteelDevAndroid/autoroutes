@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 
 class DirTraficolorConnectorTest {
 
-    private static final String BASE = "/TRAFICOLOR-DIR/Lyon/";
+    private static final String BASE = "/TRAFICOLOR-DIR/TraficLyon/";
     private static final String OLDER_FILE = "TraficLyon_DataTRT_20261204_130837.xml";
     private static final String LATEST_FILE = "TraficLyon_DataTRT_20261204_130937.xml";
     private static final String LAST_MODIFIED = "Fri, 04 Dec 2026 12:09:38 GMT";

@@ -82,7 +82,7 @@ Avec la supervision (Prometheus, Alertmanager et Grafana) : mettre `COMPOSE_PROF
 | Profil | Services | Usage |
 |---|---|---|
 | `full` | `simulator`, `kafka`, `kafka-init`, `postgres`, `backend`, `frontend-live` | Pile applicative complète. Les événements sont **simulés** (marqués `simulated: true`) |
-| `monitoring` | `prometheus`, `alertmanager`, `grafana` | Métriques, 17 alertes acheminées, tableaux de bord (`supervision-gares` et `collecteur-trafic` ; découverte DNS automatique de `collector:8082` quand le profil `traffic` est actif). À combiner avec `full` |
+| `monitoring` | `prometheus`, `alertmanager`, `grafana` | Métriques, 18 alertes acheminées, tableaux de bord (`supervision-gares` et `collecteur-trafic` ; découverte DNS automatique de `collector:8082` quand le profil `traffic` est actif). À combiner avec `full` |
 | `auth` | `keycloak` | Keycloak (OIDC) de développement, royaume `supervision` importé. Avec `SUPERVISION_PROFILE=auth`, la connexion devient obligatoire pour le backend. À combiner avec `full` |
 | `traffic` | `collector` | Trafic routier **réel** : flux ouverts Bison Futé – DIR (réseau non concédé) vers Kafka, topics préfixés `tra.` ([sources](sources-trafic.md), [ADR](adr/0001-trafic-multi-sources.md)). Demande un accès à Internet ; à combiner avec `full`. Activé par `.env.example` |
 | `mcp` | `mcp-anomalies` | Serveur MCP : un agent déclare les anomalies des gares (`docs/mcp-anomalies.md`). À combiner avec `full` (Kafka), et avec `auth` + `MCP_SECURITY_ENABLED=true` pour exiger un jeton |
@@ -146,7 +146,7 @@ porte le réseau, sinon Docker refuse de le supprimer.
 | `TRAFFIC_DIR_QTV_ENABLED`, `TRAFFIC_DIR_EVENTS_ENABLED` | Sources de trafic QTV-DIR (vitesses, débits) et Événementiel DIR. `false` : aucune requête vers la source, annoncée `DISABLED` | `true` |
 | `TRAFFIC_DIR_EVENTS_DIRIF_ENABLED`, `TRAFFIC_DIR_TRAFICOLOR_ENABLED` | Sources DIR optionnelles (Événementiel DIR Île-de-France et Traficolor DIR). `false` : aucune requête vers la source, annoncée `DISABLED` | `false` |
 | `TRAFFIC_DIR_EVENTS_DIRIF_URL` | URL du répertoire Événementiel DIR Île-de-France lorsque `TRAFFIC_DIR_EVENTS_DIRIF_ENABLED=true` | `…/Evenementiel-DIR/grt/DIRIF/` |
-| `TRAFFIC_DIR_TRAFICOLOR_URL` | URL de l'agglomération Traficolor DIR lorsque `TRAFFIC_DIR_TRAFICOLOR_ENABLED=true` (ex. `…/TRAFICOLOR-DIR/Lyon/`) | `…/Lyon/` |
+| `TRAFFIC_DIR_TRAFICOLOR_URL` | URL de l'agglomération Traficolor DIR lorsque `TRAFFIC_DIR_TRAFICOLOR_ENABLED=true` (ex. `…/TRAFICOLOR-DIR/TraficLyon/`) | `…/TraficLyon/` |
 | `TRAFFIC_MIN_CONFIDENCE` | Seuil minimal de confiance du rattachement station → tronçon dans le backend | `0.7` |
 | `DB_POOL_SIZE` | Taille maximale du pool HikariCP du backend | `20` |
 | `SIMULATOR_SILENT_STATIONS`, `SIMULATOR_SILENT_AFTER` | Scénario de panne : gares logiques (`GL-…`, séparées par des virgules) qui cessent d'émettre après le délai donné (`90s`), y compris comme entrée d'un trajet. Elles passent ensuite `STALE` dans `etat_gare`. Une gare inconnue du référentiel fait refuser le démarrage | vide, `0s` |
@@ -310,11 +310,11 @@ La provenance des agrégats O/D SSE reste `UNKNOWN` ; elle n'est plus déclarée
 
 ## Supervision
 
-- **Prometheus** collecte `backend:8080/actuator/prometheus` toutes les 15 s (et découvre `collector:8082` par DNS lorsque le profil `traffic` est actif, conservation 15 jours) et évalue les 17 règles d’alerte de `observability/prometheus/alerts.yml` : backend injoignable, données périmées, retard du watermark, rattrapage Kafka persistant, file de l'écrivain saturée, quarantaine > 1 %, entrée inconnue > 2 % des sorties, origine connue < 90 % ou écart de rapprochement O/D > 0,5 %, messages rejetés, point de reprise en échec ou ancien, tas JVM, clients SSE, santé des sources du collecteur.
+- **Prometheus** collecte `backend:8080/actuator/prometheus` toutes les 15 s (et découvre `collector:8082` par DNS lorsque le profil `traffic` est actif, conservation 15 jours) et évalue les 18 règles d’alerte de `observability/prometheus/alerts.yml` : backend injoignable, données périmées, retard du watermark, rattrapage Kafka persistant, file de l'écrivain saturée, quarantaine > 1 %, entrée inconnue > 2 % des sorties, origine connue < 90 % ou écart de rapprochement O/D > 0,5 %, messages rejetés, point de reprise en échec ou ancien, tas JVM, clients SSE, santé des sources du collecteur.
 - **Alertmanager** reçoit les alertes de Prometheus (`alerting` dans `prometheus.yml`) : regroupement par alerte, répétition toutes les 4 h (1 h pour `critical`), et `BackendDown` inhibe les autres alertes. **Aucun récepteur externe n'est configuré** : renseigner e-mail, webhook ou chat dans `observability/alertmanager/alertmanager.yml` (récepteur `equipe`), les secrets par `url_file` / `password_file` ; `docker compose restart alertmanager`.
 - **Grafana** charge sa source de données et ses deux tableaux de bord provisionnés (`observability/grafana/dashboards/supervision.json` et `collecteur-trafic.json`, non modifiables depuis l'interface). Ces fichiers sont **générés** : modifier `observability/grafana/build_dashboard.py` puis `python3 observability/grafana/build_dashboard.py`.
 - Métriques ajoutées pour l'exploitation : `toll_watermark_lag_seconds`, `toll_consumer_lag`, `toll_freshness_status` (0 LIVE, 1 RATTRAPAGE, 2 PÉRIMÉ), `toll_stations_stale`, `toll_checkpoint_age_seconds`, `toll_checkpoint_bytes`, `toll_events_rejected_total{reason}`, en plus de `toll_events_total{result}`, `toll_od_total{status}`, `toll_od_origin_known_ratio`, `toll_od_reconciliation_gap_ratio`, `toll_writer_queue`, `toll_dedup_entries`, `sse_clients`.
-- Vérification automatique : `scripts/verify_observability.py` contrôle les cibles, qu'Alertmanager est joint par Prometheus, les 17 règles et que chaque panneau reçoit des données (exécuté par la CI).
+- Vérification automatique : `scripts/verify_observability.py` contrôle les cibles, qu'Alertmanager est joint par Prometheus, les 18 règles et que chaque panneau reçoit des données (exécuté par la CI).
 
 ## Données et maintenance
 

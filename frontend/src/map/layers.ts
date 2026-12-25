@@ -352,7 +352,7 @@ export function businessLayers(theme: Theme = defaultTheme): LayerSpecification[
           theme.trafficEventLow,
         ],
         'circle-stroke-width': 2,
-        'circle-stroke-opacity': 0.85,
+        'circle-stroke-opacity': ['case', ['==', ['get', 'phase'], 'planned'], 0.5, 0.85],
       },
     },
     {
@@ -368,6 +368,7 @@ export function businessLayers(theme: Theme = defaultTheme): LayerSpecification[
           'medium', theme.trafficEventMedium,
           theme.trafficEventLow,
         ],
+        'circle-opacity': ['case', ['==', ['get', 'phase'], 'planned'], 0.3, 1],
         'circle-stroke-color': theme.background,
         'circle-stroke-width': 1.5,
       },
