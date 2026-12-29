@@ -17,7 +17,7 @@ RUN if [ "$MODE" = "demo" ]; then \
       env -u VITE_BASEMAP_URL -u VITE_MOTORWAYS_URL -u VITE_GLYPHS_URL -u VITE_SPRITE_URL npm run build:demo; \
     else npm run build; fi
 
-FROM nginx:1.29-alpine AS runtime
+FROM nginx:1.31-alpine AS runtime
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 RUN mkdir -p /usr/share/nginx/html/tiles /usr/share/nginx/html/basemaps-assets
